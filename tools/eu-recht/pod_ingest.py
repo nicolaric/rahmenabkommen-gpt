@@ -7,6 +7,8 @@ get stored, deduplicated and queued for indexing as with a normal upload.
 modes:
   show           list the organization's library with tags and status
   tag-treaties   tag every document that is not an EU act "Verträge"
+  reprocess      re-queue every failed document
+  no-deltos      turn deltos (documents yeos writes) off for the organization
   upload <dir>   upload <dir>/*.pdf not yet in the library, tag them "EU-Recht"
 
 Files go to the organization library without a workspace, like the documents
@@ -20,9 +22,9 @@ import unicodedata
 from uuid import UUID
 
 from db import FileMetadata, close_db, get_db_session, init_db
-from sqlalchemy import select
+from sqlalchemy import func, select
 from yeos_api_core.config import settings
-from yeos_api_documents.files.service import bulk_update_file_tags, upload_files
+from yeos_api_documents.files.service import bulk_update_file_tags, reprocess_file, upload_files
 
 ORG = UUID('208ad465-813f-4ec8-ae8a-5f9f8c5adac1')
 TREATY_TAG = 'verträge'
@@ -59,6 +61,26 @@ async def run(mode, arg=None):
         ids = [f.id for f in files if not f.name.startswith(EU_PREFIX) and TREATY_TAG not in (f.tags or [])]
         ok, failed = await bulk_update_file_tags(file_ids=ids, org_id=ORG, workspace_id=None, tags=[TREATY_TAG])
         print('tagged', len(ok), 'failed', failed)
+    elif mode == 'no-deltos':
+        from db import Deltos, Organization, ToolsConfig
+        async with get_db_session() as s:
+            org = await s.get(Organization, ORG)
+            print('organization:', org.name)
+            print('deltos so far:', await s.scalar(select(func.count()).select_from(Deltos).where(Deltos.organization_id == ORG)))
+            row = await s.scalar(select(ToolsConfig).where(ToolsConfig.organization_id == ORG, ToolsConfig.tool_name == 'deltos'))
+            if row is None:
+                s.add(ToolsConfig(organization_id=ORG, tool_name='deltos', enabled=False, config={}))
+            else:
+                row.enabled = False
+            await s.commit()
+            rows = (await s.execute(select(ToolsConfig.tool_name, ToolsConfig.enabled).where(ToolsConfig.organization_id == ORG))).all()
+            print('tools_config:', rows)
+    elif mode == 'reprocess':
+        ref = next(f for f in files if unicodedata.normalize('NFC', f.name) == unicodedata.normalize('NFC', REFERENCE_DOC))
+        for f in files:
+            if f.status == 'failed':
+                await reprocess_file(file_id=f.id, org_id=ORG, reprocessed_by=ref.uploaded_by, workspace_id=None)
+                print('re-queued', f.name)
     elif mode == 'upload':
         nfc = lambda x: unicodedata.normalize('NFC', x)
         ref = next(f for f in files if nfc(f.name) == nfc(REFERENCE_DOC))
