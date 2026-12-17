@@ -166,3 +166,8 @@ analysis/
 # React Router
 .react-router/
 .jj/
+
+# EU law pipeline: venv, downloads and generated documents
+tools/eu-recht/.venv/
+tools/eu-recht/.cache/
+tools/eu-recht/out/

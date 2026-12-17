@@ -6,7 +6,7 @@ export default {
   askYourQuestion: 'Stelle deine Frage zum Paket Schweiz-EU...',
   includeEuLaw: 'EU-Recht einbeziehen',
   includeEuLawHint:
-    'Durchsucht zusätzlich die übernommenen EU-Rechtsakte und die Bestimmungen, auf die sie verweisen.',
+    'Durchsucht zusätzlich die EU-Rechtsakte, die die Schweiz mit dem Paket übernimmt, in der Fassung gemäss den Verträgen.',
   poweredBy: 'Bereitgestellt von',
   help: 'Hilfe',
   toggleTheme: 'Farbschema wechseln',

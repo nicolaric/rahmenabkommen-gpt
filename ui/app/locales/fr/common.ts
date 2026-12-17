@@ -6,7 +6,7 @@ export default {
   askYourQuestion: "Pose ta question sur le paquet Suisse-UE...",
   includeEuLaw: "Inclure le droit de l'UE",
   includeEuLawHint:
-    "Recherche aussi dans les actes de l'UE repris et dans les dispositions auxquelles ils renvoient.",
+    "Recherche aussi dans les actes juridiques de l'UE que la Suisse reprend avec le paquet, dans la version prévue par les accords.",
   poweredBy: 'Propulsé par',
   help: 'Aide',
   toggleTheme: 'Changer de thème',
