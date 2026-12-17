@@ -32,9 +32,10 @@ The chat has an "EU-Recht einbeziehen" switch when `VITE_YEOS_TREATY_TAG` is
 set in `ui/.env`:
 
 - Tag every treaty document (agreements, protocols, explanatory report, fact
-  sheets, FAQ) with that tag in yeos, e.g. `Verträge`.
-- Upload the EU law documents (the adopted EU acts and the referenced
-  articles) to the same workspace without that tag.
+  sheets, FAQ) with that tag in yeos. yeos stores tags in lower case, so the
+  live value is `verträge`.
+- Upload the EU law documents to the same library with the tag `eu-recht`;
+  `tools/eu-recht/README.md` explains how they are built and uploaded.
 - Switch off (default): questions search only documents with the treaty tag.
   Switch on: questions search every document of the workspace.
 
