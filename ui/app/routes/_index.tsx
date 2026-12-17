@@ -238,6 +238,26 @@ export default function Index() {
           className="border-border bg-card/95 sticky bottom-0 z-20 shrink-0 border-t p-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur"
         >
           {input}
+          <p className="text-muted-foreground mx-auto mt-2 flex max-w-2xl flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 text-center text-xs">
+            <span>{t('disclaimer')}</span>
+            <span aria-hidden="true" className="max-sm:hidden">
+              ·
+            </span>
+            <a
+              href="https://yeos.ai"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-foreground flex items-center gap-1"
+            >
+              {t('poweredBy')}
+              <img
+                src="https://yeos.ai/img/logo-short.svg"
+                alt=""
+                className="size-3"
+              />
+              yeos.ai
+            </a>
+          </p>
         </div>
       </div>
       <Dialog open={shareDialogOpen} onOpenChange={setShareDialogOpen}>
