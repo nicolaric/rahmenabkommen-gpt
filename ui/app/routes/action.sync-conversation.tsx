@@ -15,6 +15,7 @@ import {
 } from '../lib/backend.server';
 import { getEosConversation } from '../lib/eos.server';
 import type { EosSources } from '../lib/shared-conversation';
+import { getVisitor } from '../lib/visitor.server';
 
 export async function action({ request }: Route.ActionArgs) {
   const formData = await request.formData();
@@ -25,12 +26,17 @@ export async function action({ request }: Route.ActionArgs) {
     return data({ error: 'conversationId is required' }, { status: 400 });
   }
 
+  // Only the visitor who asked can store or share the conversation: yeos
+  // returns it for their visitor id alone. A visitor without the cookie has
+  // no conversations yet, so a fresh id simply finds nothing.
+  const { visitorId } = getVisitor(request);
+
   // The browser sees its stream end slightly before yeos marks the answer as
   // finished, so wait a moment for it rather than skipping the answer
-  let conversation = await getEosConversation(conversationId);
+  let conversation = await getEosConversation(conversationId, visitorId);
   for (let attempt = 0; conversation.is_streaming && attempt < 10; attempt++) {
     await new Promise((resolve) => setTimeout(resolve, 1000));
-    conversation = await getEosConversation(conversationId);
+    conversation = await getEosConversation(conversationId, visitorId);
   }
 
   const messages: BackendMessage[] = conversation.messages.map((message) => ({
