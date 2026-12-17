@@ -5,6 +5,7 @@ export default {
   disclaimer: "L'IA può commettere errori, verifica le risposte.",
   askYourQuestion: "Fai la tua domanda sul pacchetto Svizzera-UE...",
   includeEuLaw: "Includere il diritto dell'UE",
+  euLaw: "Diritto UE",
   includeEuLawHint:
     "Cerca anche negli atti giuridici dell'UE che la Svizzera riprende con il pacchetto, nella versione prevista dagli accordi.",
   poweredBy: 'Offerto da',

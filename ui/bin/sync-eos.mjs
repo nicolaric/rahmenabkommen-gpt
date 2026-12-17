@@ -10,6 +10,7 @@
  *
  *   EOS_DIR=../../project-eos node bin/sync-eos.mjs
  */
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -140,10 +141,10 @@ fs.writeFileSync(
 
 let commit = 'unknown';
 try {
-  const head = fs.readFileSync(path.join(eosDir, '.git/HEAD'), 'utf8').trim();
-  commit = head.startsWith('ref: ')
-    ? fs.readFileSync(path.join(eosDir, '.git', head.slice(5)), 'utf8').trim()
-    : head;
+  // git resolves the commit in worktrees too, where .git is a file
+  commit = execFileSync('git', ['-C', eosDir, 'rev-parse', 'HEAD'], {
+    encoding: 'utf8',
+  }).trim();
 } catch {
   // Not a git checkout; leave the commit unknown
 }

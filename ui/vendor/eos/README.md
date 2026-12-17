@@ -1,6 +1,6 @@
 # Vendored yeos UI libraries
 
-Copied from project-eos (8f325f47c544fc23d1b6e952a9de3db5703b7d7b) by `bin/sync-eos.mjs`.
+Copied from project-eos (32b20aabebeb7f4887fe05f0fd5ff6dfaa170c98) by `bin/sync-eos.mjs`.
 Do not edit these files here; change them in project-eos and sync again.
 
 External packages they import:

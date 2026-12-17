@@ -39,6 +39,7 @@ import { splitAgentMentions } from './agent-mention';
 import {
   ClipboardEvent,
   KeyboardEvent,
+  ReactNode,
   forwardRef,
   useEffect,
   useImperativeHandle,
@@ -99,6 +100,11 @@ interface ConversationInputProps {
   onRemoveAttachment?: (id: string) => void;
   /** The `accept` list of the file picker, e.g. ".pdf,.docx". */
   acceptedFileTypes?: string;
+  /**
+   * The app's own controls inside the input, before the send button, such as
+   * a toggle for what the question searches. Hidden while dictating.
+   */
+  controls?: ReactNode;
 }
 /** Type and box of the composer's text, shared by the textarea and its mention backdrop. */
 const TEXTAREA_TEXT_CLASS = 'pb-1.75 pt-1.5 px-1 text-base leading-normal';
@@ -142,6 +148,7 @@ export const ConversationInput = forwardRef<
       onAddFiles,
       onRemoveAttachment,
       acceptedFileTypes,
+      controls,
     },
     forwardedRef,
   ) => {
@@ -699,6 +706,14 @@ export const ConversationInput = forwardRef<
             }
             data-testid="conversation-send-wrapper"
           >
+            {controls && !isRecording && (
+              <div
+                className="flex min-w-0 items-center"
+                data-testid="conversation-input-controls"
+              >
+                {controls}
+              </div>
+            )}
             {isRecording && (
               <span className="flex items-center gap-1.5 text-sm tabular-nums text-red-600 dark:text-red-400">
                 {/* Phrases already spoken that are still being written out. */}
