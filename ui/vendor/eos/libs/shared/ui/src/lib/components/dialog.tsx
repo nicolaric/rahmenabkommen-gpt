@@ -1,5 +1,5 @@
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
-import { cn } from '@eos/utils';
+import { cn } from '@yeos/utils';
 import { XIcon } from 'lucide-react';
 import * as React from 'react';
 
@@ -80,10 +80,13 @@ function DialogContent({
     className,
     children,
     showCloseButton = true,
+    overlayClassName,
     ...props
 }: Omit<React.ComponentProps<typeof DialogPrimitive.Popup>, 'children'> & {
     children?: React.ReactNode;
     showCloseButton?: boolean;
+    /** Classes for the backdrop, e.g. a z-index above a full-screen panel. */
+    overlayClassName?: string;
     forceMount?: boolean;
     onInteractOutside?: (event: Event & { target: EventTarget | null; preventDefault(): void }) => void;
     onOpenAutoFocus?: unknown;
@@ -99,7 +102,7 @@ function DialogContent({
 
     return (
         <DialogPortal data-slot="dialog-portal" keepMounted={forceMount}>
-            <DialogOverlay />
+            <DialogOverlay className={overlayClassName} />
             <DialogPrimitive.Popup
                 data-slot="dialog-content"
                 className={cn(

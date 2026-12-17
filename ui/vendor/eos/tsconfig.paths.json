@@ -1,28 +1,31 @@
 {
   "compilerOptions": {
     "paths": {
-      "@eos/app-ui/shared/client": [
-        "./libs/app-ui/shared/src/index-client"
-      ],
-      "@eos/data-access/api": [
+      "@yeos/data-access/api": [
         "./libs/data-access/api/src/index.ts"
       ],
-      "@eos/data-access/shared": [
+      "@yeos/data-access/shared": [
         "./libs/data-access/shared/src/index.ts"
       ],
-      "@eos/shared/styles/*": [
+      "@yeos/shared/chat-kit": [
+        "./libs/shared/chat-kit/src/index.ts"
+      ],
+      "@yeos/shared/chat-kit/locales": [
+        "./libs/shared/chat-kit/src/locales/index.ts"
+      ],
+      "@yeos/shared/styles/*": [
         "./libs/shared/styles/*"
       ],
-      "@eos/shared/theme/client": [
+      "@yeos/shared/theme/client": [
         "./libs/shared/theme/src/client.ts"
       ],
-      "@eos/shared/theme/server": [
+      "@yeos/shared/theme/server": [
         "./libs/shared/theme/src/server.ts"
       ],
-      "@eos/shared/ui": [
+      "@yeos/shared/ui": [
         "./libs/shared/ui/src/index.ts"
       ],
-      "@eos/utils": [
+      "@yeos/utils": [
         "./libs/utils/src/index.ts"
       ]
     }

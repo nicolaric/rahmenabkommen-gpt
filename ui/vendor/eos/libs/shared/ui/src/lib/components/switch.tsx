@@ -1,7 +1,7 @@
 'use client';
 
 import { Switch as SwitchPrimitive } from '@base-ui/react/switch';
-import { cn } from '@eos/utils';
+import { cn } from '@yeos/utils';
 import * as React from 'react';
 
 function Switch({

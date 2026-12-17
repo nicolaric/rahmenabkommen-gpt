@@ -1,68 +1,57 @@
+import { z } from 'zod';
 import {
   apiFetch,
   apiFetchJson,
-  validateResponseSchema,
-} from '@eos/data-access/shared';
+  withScope,
+  type ApiContext,
+  type ApiContextOptions,
+} from '@yeos/data-access/shared';
 import {
   conversationDeleteResponseSchema,
   conversationDocumentContextSchema,
   conversationListResponseSchema,
   conversationCancelResponseSchema,
   conversationResponseSchema,
+  conversationTaskActionRequestSchema,
+  conversationTaskActionResponseSchema,
+  conversationTaskListResponseSchema,
   conversationUpdateResponseSchema,
+  createdDocumentListResponseSchema,
+  createdDocumentSchema,
+  groupCandidateListResponseSchema,
+  groupConversationCreateResponseSchema,
+  messageRatingRequestSchema,
   organizationWelcomeInitializationResponseSchema,
 } from './conversations.schemas';
+import { createdDeltosSchema } from './deltos';
 import type {
   ConversationCancelResponse,
   ConversationDeleteResponse,
   ConversationDocumentContext,
   ConversationListResponse,
   ConversationResponse,
+  ConversationTaskAction,
+  ConversationTaskActionResponse,
+  ConversationTaskListResponse,
   ConversationUpdateResponse,
+  CreatedDocumentListResponse,
+  GroupCandidateListResponse,
+  GroupConversationCreateResponse,
+  MessageRatingRequest,
   OrganizationWelcomeInitializationResponse,
 } from './conversations.schemas';
-import { ApiContextOptions, buildContextQuery } from '../context/context';
 
 const apiUrl = import.meta.env.VITE_API_URL;
 const baseUrl = `${apiUrl}/conversations`;
 
-async function parseJsonSafe(response: Response): Promise<unknown> {
-  try {
-    return await response.json();
-  } catch {
-    return null;
-  }
-}
-
 export async function initializeOrganizationWelcome(
   organizationId: string,
 ): Promise<OrganizationWelcomeInitializationResponse> {
-  const contextQuery = buildContextQuery(organizationId);
-  const response = await apiFetch(`${baseUrl}/welcome?${contextQuery}`, {
-    method: 'POST',
-  });
-
-  if (!response.ok) {
-    const error = new Error(
-      'Failed to initialize organization welcome',
-    ) as Error & {
-      status?: number;
-      data?: unknown;
-    };
-    error.status = response.status;
-    error.data = await parseJsonSafe(response);
-    throw error;
-  }
-
-  const data = (await response.json()) as unknown;
-  return validateResponseSchema(
-    organizationWelcomeInitializationResponseSchema,
-    data,
-    {
-      url: `${baseUrl}/welcome?${contextQuery}`,
-      schemaName: 'OrganizationWelcomeInitializationResponse',
-    },
-  ) as OrganizationWelcomeInitializationResponse;
+  return apiFetchJson(
+    withScope(`${baseUrl}/welcome`, organizationId),
+    { method: 'POST' },
+    { schema: organizationWelcomeInitializationResponseSchema },
+  );
 }
 
 export async function cancelConversationRequest(
@@ -70,46 +59,10 @@ export async function cancelConversationRequest(
   organizationId: string,
   options?: ApiContextOptions,
 ): Promise<ConversationCancelResponse> {
-  const contextQuery = buildContextQuery(organizationId, options);
-  const response = await apiFetch(
-    `${baseUrl}/cancel/${requestId}?${contextQuery}`,
-    {
-      method: 'POST',
-    },
-  );
-
-  if (!response.ok) {
-    const error = new Error('Failed to cancel request') as Error & {
-      status?: number;
-      data?: unknown;
-    };
-    error.status = response.status;
-    error.data = await parseJsonSafe(response);
-    throw error;
-  }
-
-  const data = (await response.json()) as unknown;
-  return validateResponseSchema(conversationCancelResponseSchema, data, {
-    url: `${baseUrl}/cancel/${requestId}?${contextQuery}`,
-    schemaName: 'ConversationCancelResponse',
-  }) as ConversationCancelResponse;
-}
-
-export async function listConversations(
-  organizationId: string,
-  request: Request,
-  options?: ApiContextOptions,
-): Promise<ConversationListResponse> {
   return apiFetchJson(
-    `${baseUrl}?${buildContextQuery(organizationId, options)}`,
-    {
-      method: 'GET',
-    },
-    {
-      request,
-      responseSchema: conversationListResponseSchema,
-      schemaName: 'ConversationListResponse',
-    },
+    withScope(`${baseUrl}/cancel/${requestId}`, organizationId, options),
+    { method: 'POST' },
+    { schema: conversationCancelResponseSchema },
   );
 }
 
@@ -125,18 +78,44 @@ export async function listConversationsClient(
   options?: ApiContextOptions,
   page: ConversationListPage = {},
 ): Promise<ConversationListResponse> {
-  const query = new URLSearchParams(buildContextQuery(organizationId, options));
-  if (page.q) query.set('q', page.q);
-  if (page.limit !== undefined) query.set('limit', String(page.limit));
-  if (page.offset !== undefined) query.set('offset', String(page.offset));
   return apiFetchJson(
-    `${baseUrl}?${query.toString()}`,
+    withScope(baseUrl, organizationId, options, {
+      q: page.q || undefined,
+      limit: page.limit,
+      offset: page.offset,
+    }),
+    { method: 'GET' },
+    { schema: conversationListResponseSchema },
+  );
+}
+
+/** People of the current scope who can be added to a group conversation. */
+export async function listGroupCandidatesClient(
+  organizationId: string,
+  options?: ApiContextOptions,
+): Promise<GroupCandidateListResponse> {
+  return apiFetchJson(
+    withScope(`${baseUrl}/people`, organizationId, options),
+    {},
+    { schema: groupCandidateListResponseSchema },
+  );
+}
+
+/** Start a group conversation with members of the same scope. */
+export async function createGroupConversationClient(
+  organizationId: string,
+  group: { memberIdentityIds: string[]; title?: string },
+  options?: ApiContextOptions,
+): Promise<GroupConversationCreateResponse> {
+  return apiFetchJson(
+    withScope(baseUrl, organizationId, options),
+    { method: 'POST' },
     {
-      method: 'GET',
-    },
-    {
-      responseSchema: conversationListResponseSchema,
-      schemaName: 'ConversationListResponse',
+      body: {
+        member_identity_ids: group.memberIdentityIds,
+        title: group.title,
+      },
+      schema: groupConversationCreateResponseSchema,
     },
   );
 }
@@ -149,34 +128,57 @@ export async function updateConversationClient(
   options?: ApiContextOptions,
 ): Promise<ConversationUpdateResponse> {
   return apiFetchJson(
-    `${baseUrl}/${conversationId}?${buildContextQuery(organizationId, options)}`,
-    {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(changes),
-    },
-    {
-      responseSchema: conversationUpdateResponseSchema,
-      schemaName: 'ConversationUpdateResponse',
-    },
+    withScope(`${baseUrl}/${conversationId}`, organizationId, options),
+    { method: 'PATCH' },
+    { body: changes, schema: conversationUpdateResponseSchema },
   );
 }
 
 export async function getConversation(
   id: string,
   organizationId: string,
-  request: Request,
   options?: ApiContextOptions,
+  context?: ApiContext,
 ): Promise<ConversationResponse> {
   return apiFetchJson(
-    `${baseUrl}/${id}?${buildContextQuery(organizationId, options)}`,
+    withScope(`${baseUrl}/${id}`, organizationId, options),
+    { method: 'GET' },
+    { ctx: context, schema: conversationResponseSchema },
+  );
+}
+
+/** The yeos tasks of a conversation (its own task, or tasks set up from it). */
+export async function listConversationTasks(
+  conversationId: string,
+  organizationId: string,
+  options?: ApiContextOptions,
+): Promise<ConversationTaskListResponse> {
+  return apiFetchJson(
+    withScope(`${baseUrl}/${conversationId}/tasks`, organizationId, options),
+    { method: 'GET' },
+    { schema: conversationTaskListResponseSchema },
+  );
+}
+
+/** Pause, resume, cancel or run now a yeos task of the conversation. */
+export async function actOnConversationTask(
+  conversationId: string,
+  taskId: string,
+  action: ConversationTaskAction,
+  organizationId: string,
+  options?: ApiContextOptions,
+): Promise<ConversationTaskActionResponse> {
+  return apiFetchJson(
+    withScope(
+      `${baseUrl}/${conversationId}/tasks/${taskId}/actions`,
+      organizationId,
+      options,
+    ),
+    { method: 'POST' },
     {
-      method: 'GET',
-    },
-    {
-      request,
-      responseSchema: conversationResponseSchema,
-      schemaName: 'ConversationResponse',
+      body: { action },
+      requestSchema: conversationTaskActionRequestSchema,
+      schema: conversationTaskActionResponseSchema,
     },
   );
 }
@@ -187,61 +189,15 @@ export async function updateConversationDocumentContext(
   context: ConversationDocumentContext | null,
   options?: ApiContextOptions,
 ): Promise<ConversationDocumentContext> {
-  const contextQuery = buildContextQuery(organizationId, options);
-  const url = `${baseUrl}/${conversationId}/document-context?${contextQuery}`;
-  const response = await apiFetch(url, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ context }),
-  });
-
-  if (!response.ok) {
-    const error = new Error(
-      'Failed to update conversation document context',
-    ) as Error & {
-      status?: number;
-      data?: unknown;
-    };
-    error.status = response.status;
-    error.data = await parseJsonSafe(response);
-    throw error;
-  }
-
-  const data = (await response.json()) as unknown;
-  return validateResponseSchema(conversationDocumentContextSchema, data, {
-    url,
-    schemaName: 'ConversationDocumentContext',
-  }) as ConversationDocumentContext;
-}
-
-export function generatedArtifactDownloadUrl(
-  conversationId: string,
-  artifactId: string,
-  organizationId: string,
-  options?: ApiContextOptions,
-): string {
-  return `${baseUrl}/${conversationId}/artifacts/${artifactId}/download?${buildContextQuery(organizationId, options)}`;
-}
-
-export async function downloadGeneratedArtifact(
-  conversationId: string,
-  artifactId: string,
-  organizationId: string,
-  options?: ApiContextOptions,
-): Promise<Response> {
-  const response = await apiFetch(
-    generatedArtifactDownloadUrl(
-      conversationId,
-      artifactId,
+  return apiFetchJson(
+    withScope(
+      `${baseUrl}/${conversationId}/document-context`,
       organizationId,
       options,
     ),
-    { method: 'GET' },
+    { method: 'PATCH' },
+    { body: { context }, schema: conversationDocumentContextSchema },
   );
-  if (!response.ok) {
-    throw new Error('Generated artifact is unavailable');
-  }
-  return response;
 }
 
 export async function deleteConversation(
@@ -249,18 +205,153 @@ export async function deleteConversation(
   organizationId: string,
   options?: ApiContextOptions,
 ): Promise<ConversationDeleteResponse> {
-  const contextQuery = buildContextQuery(organizationId, options);
-  const req = await apiFetch(`${baseUrl}/${id}?${contextQuery}`, {
-    method: 'DELETE',
-  });
+  return apiFetchJson(
+    withScope(`${baseUrl}/${id}`, organizationId, options),
+    { method: 'DELETE' },
+    { schema: conversationDeleteResponseSchema },
+  );
+}
 
-  if (!req.ok) {
-    throw new Error('Failed to delete conversation');
+/** Thumbs up or down on an answer, with optional words on what was wrong. */
+export async function rateMessage(
+  messageId: string,
+  rating: MessageRatingRequest,
+  organizationId: string | undefined,
+  options?: ApiContextOptions,
+): Promise<void> {
+  await apiFetch(
+    withScope(
+      `${baseUrl}/messages/${messageId}/rating`,
+      organizationId,
+      options,
+    ),
+    { method: 'POST' },
+    { body: rating, requestSchema: messageRatingRequestSchema },
+  );
+}
+
+/** A picture from a web page an answer cites, fetched through the API. */
+export function citedWebImageUrl(
+  messageId: string,
+  displayRef: string,
+  organizationId: string | undefined,
+  options?: ApiContextOptions,
+): string {
+  return withScope(
+    `${baseUrl}/messages/${messageId}/images`,
+    organizationId,
+    options,
+    { ref: displayRef },
+  );
+}
+
+/**
+ * Where a file an answer generated downloads. The API sends a path (or, for
+ * older answers, a full URL) that may already carry the scope.
+ */
+export function generatedAttachmentUrl(
+  downloadPath: string,
+  organizationId?: string,
+  options?: ApiContextOptions,
+): string {
+  const origin =
+    typeof window === 'undefined' ? 'http://localhost' : window.location.origin;
+  // `apiUrl` may be a path on this origin (chat-ui's `/api/proxy`), which
+  // only resolves against the page's origin.
+  const base = apiUrl || origin;
+  const url = new URL(
+    downloadPath.startsWith('http')
+      ? downloadPath
+      : `${base.replace(/\/$/, '')}/${downloadPath.replace(/^\//, '')}`,
+    origin,
+  );
+  if (organizationId && !url.searchParams.has('organizationId')) {
+    url.searchParams.set('organizationId', organizationId);
   }
+  if (options?.workspaceId && !url.searchParams.has('workspaceId')) {
+    url.searchParams.set('workspaceId', options.workspaceId);
+  }
+  return url.toString();
+}
 
-  const data = (await req.json()) as unknown;
-  return validateResponseSchema(conversationDeleteResponseSchema, data, {
-    url: `${baseUrl}/${id}?${contextQuery}`,
-    schemaName: 'ConversationDeleteResponse',
-  }) as ConversationDeleteResponse;
+/** The documents yeos made in the scope's conversations, newest first. */
+export async function listCreatedDocuments(
+  organizationId: string,
+  options?: ApiContextOptions,
+  page: ConversationListPage = {},
+  context?: ApiContext,
+): Promise<CreatedDocumentListResponse> {
+  return apiFetchJson(
+    withScope(`${baseUrl}/artifacts`, organizationId, options, {
+      q: page.q || undefined,
+      limit: page.limit,
+      offset: page.offset,
+    }),
+    {},
+    { ctx: context, schema: createdDocumentListResponseSchema },
+  );
+}
+
+/** One entry of the created documents list: a deltos or a file. */
+export const createdItemSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('deltos'),
+    at: z.string(),
+    deltos: createdDeltosSchema,
+  }),
+  z.object({
+    kind: z.literal('file'),
+    at: z.string(),
+    file: createdDocumentSchema,
+  }),
+]);
+export type CreatedItem = z.infer<typeof createdItemSchema>;
+
+export const createdItemListResponseSchema = z.object({
+  data: z.array(createdItemSchema),
+  total: z.number(),
+  limit: z.number(),
+  offset: z.number(),
+});
+export type CreatedItemListResponse = z.infer<
+  typeof createdItemListResponseSchema
+>;
+
+/**
+ * The deltos and files yeos made in the scope's conversations, newest first:
+ * a deltos by its last change, a file by when it was made.
+ */
+export async function listCreatedItems(
+  organizationId: string,
+  options?: ApiContextOptions,
+  page: ConversationListPage = {},
+  context?: ApiContext,
+): Promise<CreatedItemListResponse> {
+  return apiFetchJson(
+    withScope(`${baseUrl}/created`, organizationId, options, {
+      q: page.q || undefined,
+      limit: page.limit,
+      offset: page.offset,
+    }),
+    {},
+    { ctx: context, schema: createdItemListResponseSchema },
+  );
+}
+
+/**
+ * Copies a file an answer generated into the organization's documents. Only
+ * organization admins may; identical content already in the documents is
+ * refused with 409.
+ */
+export async function saveGeneratedAttachmentToDocuments(
+  downloadPath: string,
+  organizationId?: string,
+  options?: ApiContextOptions,
+): Promise<void> {
+  const url = new URL(
+    generatedAttachmentUrl(downloadPath, organizationId, options),
+  );
+  // The artifact's documents endpoint sits next to its download endpoint.
+  url.pathname = url.pathname.replace(/\/download$/, '/documents');
+  await apiFetch(url.toString(), { method: 'POST' });
 }

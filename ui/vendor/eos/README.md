@@ -1,20 +1,27 @@
 # Vendored yeos UI libraries
 
-Copied from project-eos (df7eecfad7ab3b1d35e737a0d0451fc684773845) by `bin/sync-eos.mjs`.
+Copied from project-eos (8f325f47c544fc23d1b6e952a9de3db5703b7d7b) by `bin/sync-eos.mjs`.
 Do not edit these files here; change them in project-eos and sync again.
 
 External packages they import:
 - @base-ui/react
-- @tanstack/react-query
+- @tiptap/extension-table
+- @tiptap/pm
+- @tiptap/react
+- @tiptap/starter-kit
+- acorn
 - class-variance-authority
 - clsx
 - cmdk
+- docx-preview
 - embla-carousel-react
 - framer-motion
 - input-otp
 - katex
 - lucide-react
-- next-themes
+- maplibre-gl
+- mdast
+- mermaid
 - pdfjs-dist
 - react
 - react-day-picker
@@ -28,7 +35,9 @@ External packages they import:
 - rehype-katex
 - remark-gfm
 - remark-math
+- remark-parse
 - remix-themes
 - sonner
 - tailwind-merge
+- unified
 - zod

@@ -12,7 +12,6 @@ export const agentSchema = z.object({
   model: z.string(),
   temperature: z.number().min(0).max(2),
   top_p: z.number().min(0).max(1),
-  max_tokens: z.number().nullable().optional(),
   documents_scope: z.enum(['all', 'selected', 'tagged', 'none']),
   document_ids: z.array(z.string()).nullable().optional(),
   document_tags: z.array(z.string()).nullable().optional(),
@@ -33,6 +32,25 @@ export const agentListResponseSchema = z.object({
 
 export type AgentListResponse = z.infer<typeof agentListResponseSchema>;
 
+/** An agent as someone who may chat sees it: enough to pick and name it. */
+export const availableAgentSchema = agentSchema.pick({
+  id: true,
+  name: true,
+  description: true,
+  status: true,
+});
+
+export type AvailableAgent = z.infer<typeof availableAgentSchema>;
+
+export const availableAgentListResponseSchema = z.object({
+  data: z.array(availableAgentSchema),
+  count: z.number(),
+});
+
+export type AvailableAgentListResponse = z.infer<
+  typeof availableAgentListResponseSchema
+>;
+
 export const agentResponseSchema = agentSchema;
 
 export type AgentResponse = z.infer<typeof agentResponseSchema>;
@@ -45,7 +63,6 @@ export const agentCreateRequestSchema = z.object({
   model: z.string().min(1).max(100),
   temperature: z.number().min(0).max(2),
   top_p: z.number().min(0).max(1),
-  max_tokens: z.number().int().positive().nullable().optional(),
   documents_scope: z.enum(['all', 'selected', 'tagged', 'none']),
   document_ids: z.array(z.string()).nullable().optional(),
   document_tags: z.array(z.string()).nullable().optional(),
@@ -64,7 +81,6 @@ export const agentUpdateRequestSchema = z.object({
   model: z.string().min(1).max(100).optional(),
   temperature: z.number().min(0).max(2).optional(),
   top_p: z.number().min(0).max(1).optional(),
-  max_tokens: z.number().int().positive().nullable().optional(),
   documents_scope: z.enum(['all', 'selected', 'tagged', 'none']).optional(),
   document_ids: z.array(z.string()).nullable().optional(),
   document_tags: z.array(z.string()).nullable().optional(),
@@ -115,3 +131,44 @@ export const agentSystemPromptPreviewResponseSchema = z.object({
 export type AgentSystemPromptPreviewResponse = z.infer<
   typeof agentSystemPromptPreviewResponseSchema
 >;
+
+export const agentDuplicateRequestSchema = z.object({
+  name: z.string().min(1).max(100).optional(),
+});
+
+export type AgentDuplicateRequest = z.infer<typeof agentDuplicateRequestSchema>;
+
+export const agentPortabilityWarningSchema = z.object({
+  code: z.string(),
+  message: z.string(),
+  detail: z.string().nullable().optional(),
+});
+
+export type AgentPortabilityWarning = z.infer<
+  typeof agentPortabilityWarningSchema
+>;
+
+/**
+ * A portable `yeos.agent` export. Only the parts the UI shows are typed; the
+ * API validates the whole document strictly on import.
+ */
+export const agentExportDocumentSchema = z.looseObject({
+  format: z.literal('yeos.agent'),
+  version: z.number(),
+  exported_at: z.string(),
+  agent: z.looseObject({
+    name: z.string(),
+    description: z.string().nullable().optional(),
+  }),
+  warnings: z.array(agentPortabilityWarningSchema).optional(),
+});
+
+export type AgentExportDocument = z.infer<typeof agentExportDocumentSchema>;
+
+export const agentImportResponseSchema = z.object({
+  agent: agentSchema.nullable(),
+  name: z.string(),
+  warnings: z.array(agentPortabilityWarningSchema),
+});
+
+export type AgentImportResponse = z.infer<typeof agentImportResponseSchema>;

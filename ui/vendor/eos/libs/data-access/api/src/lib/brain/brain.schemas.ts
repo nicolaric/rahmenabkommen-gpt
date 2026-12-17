@@ -26,18 +26,6 @@ export type BrainDocumentEvidenceSummary = z.infer<
   typeof brainDocumentEvidenceSummarySchema
 >;
 
-export const brainDocumentEvidenceSchema =
-  brainDocumentEvidenceSummarySchema.extend({
-    organization_id: z.string().uuid(),
-    workspace_id: z.string().uuid().nullable(),
-    conversation_signal_id: z.string().uuid(),
-    request_key: z.string(),
-    excerpt: z.string(),
-    excerpt_hash: z.string(),
-  });
-
-export type BrainDocumentEvidence = z.infer<typeof brainDocumentEvidenceSchema>;
-
 export const brainRetrievalAttemptSchema = z.object({
   id: z.string().uuid(),
   conversation_signal_id: z.string().uuid(),
@@ -71,6 +59,17 @@ export const brainItemSourceSchema = z.object({
 
 export type BrainItemSource = z.infer<typeof brainItemSourceSchema>;
 
+/** The other side of "a newer statement replaced an older one". */
+export const brainStatementLinkSchema = z.object({
+  signal_id: z.string().uuid(),
+  summary: z.string(),
+  superseded_at: z.string().nullable().optional(),
+  /** The relationship to reverse to make the older statement current again. */
+  impact_id: z.string().uuid().nullable().optional(),
+});
+
+export type BrainStatementLink = z.infer<typeof brainStatementLinkSchema>;
+
 export const brainItemSchema = z.object({
   id: z.string().uuid(),
   item_type: brainItemTypeSchema,
@@ -102,6 +101,10 @@ export const brainItemSchema = z.object({
   document_evidence: brainDocumentEvidenceSummarySchema.array().default([]),
   limitations: z.array(z.string()).default([]),
   status_detail: z.string().nullable().default(null),
+  /** A superseded statement: the newer one that replaced it. */
+  replaced_by: brainStatementLinkSchema.nullable().optional(),
+  /** A current statement: the older ones it replaced. */
+  replaces: brainStatementLinkSchema.array().optional(),
   updated_at: z.string(),
 });
 
@@ -135,13 +138,31 @@ export type BrainAttention = z.infer<typeof brainAttentionSchema>;
 
 export const brainOverviewSchema = z.object({
   brain_enabled: z.boolean(),
+  /** Items per type under every filter except the type itself. */
   counts: z.record(z.string(), z.number().int().nonnegative()),
+  /** Items matching all filters; `items` is one page of them. */
+  total: z.number().int().nonnegative().default(0),
   attention: brainAttentionSchema.array(),
+  attention_total: z.number().int().nonnegative().default(0),
+  /** Full records for attention rows whose item is on a later page. */
+  attention_items: brainItemSchema.array().default([]),
   items: brainItemSchema.array(),
+  /** Everyone who created an item under the other filters. */
+  creators: brainItemPersonSchema.array().default([]),
   next_cursor: z.string().nullable(),
 });
 
 export type BrainOverview = z.infer<typeof brainOverviewSchema>;
+
+export const brainExportJobSchema = z.object({
+  id: z.string().uuid(),
+  status: z.enum(['queued', 'generating', 'ready', 'failed', 'expired']),
+  created_at: z.string(),
+  generated_at: z.string().nullable().optional(),
+  expires_at: z.string().nullable().optional(),
+});
+
+export type BrainExportJob = z.infer<typeof brainExportJobSchema>;
 
 export const brainImpactSchema = z.object({
   id: z.string().uuid(),
@@ -180,6 +201,8 @@ export const brainHealthCategorySchema = z.enum([
   'contradiction',
   'duplicate_signal',
   'pipeline_failure',
+  'source_changed',
+  'outdated_document',
 ]);
 
 export const brainHealthSeveritySchema = z.enum([
@@ -204,6 +227,7 @@ export const brainHealthActionSchema = z.enum([
   'review_duplicate',
   'maintain_signal',
   'maintain_decision',
+  'update_document',
 ]);
 
 export const brainHealthScanStatusSchema = z.enum([
@@ -278,6 +302,77 @@ export const brainHealthScanSchema = z.object({
   limitation: z.string().nullable().optional(),
 });
 
+// What the Brain has read of a document.
+export const brainDocumentCoverageStateSchema = z.enum([
+  'current',
+  'outdated',
+  'waiting',
+  'waiting_budget',
+  'skipped',
+  'failed',
+]);
+
+export const brainDocumentSourceCoverageSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  kind: z.string(),
+  status: z.string(),
+  workspace_id: z.string().uuid().nullable().optional(),
+  last_synced_at: z.string().nullable().optional(),
+  last_error: z.string().nullable().optional(),
+  failed_items: z.number().int().nonnegative().default(0),
+});
+
+export const brainDocumentCoverageSchema = z.object({
+  total: z.number().int().nonnegative(),
+  // Only the states that occur are present.
+  by_state: z
+    .partialRecord(
+      brainDocumentCoverageStateSchema,
+      z.number().int().nonnegative(),
+    )
+    .default({}),
+  skipped_by_reason: z
+    .record(z.string(), z.number().int().nonnegative())
+    .default({}),
+  sources: brainDocumentSourceCoverageSchema.array().default([]),
+});
+
+export const brainDocumentCoverageItemSchema = z.object({
+  file_id: z.string().uuid(),
+  name: z.string(),
+  file_type: z.string().nullable().optional(),
+  workspace_id: z.string().uuid().nullable().optional(),
+  state: brainDocumentCoverageStateSchema,
+  version: z.number().int(),
+  extracted_version: z.number().int().nullable().optional(),
+  skip_reason: z.string().nullable().optional(),
+  last_error: z.string().nullable().optional(),
+  queued_at: z.string().nullable().optional(),
+  extracted_at: z.string().nullable().optional(),
+  updated_at: z.string().nullable().optional(),
+});
+
+export const brainDocumentCoverageListSchema = z.object({
+  state: brainDocumentCoverageStateSchema.nullable().optional(),
+  items: brainDocumentCoverageItemSchema.array(),
+  next_cursor: z.string().nullable(),
+});
+
+export type BrainDocumentCoverageState = z.infer<
+  typeof brainDocumentCoverageStateSchema
+>;
+export type BrainDocumentCoverage = z.infer<typeof brainDocumentCoverageSchema>;
+export type BrainDocumentSourceCoverage = z.infer<
+  typeof brainDocumentSourceCoverageSchema
+>;
+export type BrainDocumentCoverageItem = z.infer<
+  typeof brainDocumentCoverageItemSchema
+>;
+export type BrainDocumentCoverageList = z.infer<
+  typeof brainDocumentCoverageListSchema
+>;
+
 export const brainHealthOverviewSchema = z.object({
   brain_enabled: z.boolean(),
   workspace_id: z.string().uuid().nullable(),
@@ -285,6 +380,7 @@ export const brainHealthOverviewSchema = z.object({
   scan: brainHealthScanSchema,
   findings: brainHealthFindingSchema.array(),
   next_cursor: z.string().nullable(),
+  documents: brainDocumentCoverageSchema.nullable().optional(),
 });
 
 export type BrainHealthOverview = z.infer<typeof brainHealthOverviewSchema>;
@@ -325,97 +421,12 @@ export type BrainMaintenanceRequest = z.infer<
   typeof brainMaintenanceRequestSchema
 >;
 
-export const knowledgeGapAttentionItemSchema = z.object({
-  id: z.string().uuid(),
-  title: z.string(),
-  kind: z.enum(['open_question', 'contradiction', 'evidence_shortfall']),
-  materiality_score: z.number().min(0).max(1),
-  materiality_reasons: z.array(z.string()).default([]),
-  status: z.string(),
-  workspace_id: z.string().uuid().nullable(),
-  initiative_id: z.string().uuid().nullable().optional(),
-  created_at: z.string(),
-  updated_at: z.string(),
-});
-
-export const knowledgeGapAttentionSchema = z.object({
-  enabled: z.boolean(),
-  gaps: z.array(knowledgeGapAttentionItemSchema).default([]),
-});
-
-export const knowledgeGapContributionSchema = z.object({
-  id: z.string().uuid(),
-  knowledge_gap_id: z.string().uuid(),
-  author_identity_id: z.string(),
-  version: z.number().int().positive(),
-  status: z.string(),
-  content: z.string(),
-  reference_urls: z.array(z.string()).default([]),
-  reference_file_ids: z.array(z.string().uuid()).default([]),
-  extraction: z.record(z.string(), z.unknown()).default({}),
-  failure_reason: z.string().nullable().optional(),
-  created_at: z.string(),
-  processed_at: z.string().nullable().optional(),
-});
-
-export const knowledgeGapDetailSchema = knowledgeGapAttentionItemSchema.extend({
-  investigation_prompt: z.string().nullable().optional(),
-  resolution_summary: z.string().nullable().optional(),
-  sources: z
-    .array(
-      z.object({
-        id: z.string().uuid(),
-        source_type: z.string(),
-        source_id: z.string(),
-        source_metadata: z.record(z.string(), z.unknown()).default({}),
-        created_at: z.string(),
-      }),
-    )
-    .default([]),
-  lifecycle_audit: z
-    .array(
-      z.object({
-        id: z.string().uuid(),
-        previous_status: z.string().nullable().optional(),
-        status: z.string(),
-        action: z.string(),
-        rationale: z.string().nullable().optional(),
-        acted_by: z.string().nullable().optional(),
-        created_at: z.string(),
-      }),
-    )
-    .default([]),
-  contributions: z.array(knowledgeGapContributionSchema).default([]),
-});
-
-export const knowledgeGapTriageRequestSchema = z.object({
-  status: z.enum(['deferred', 'dismissed']),
-  rationale: z.string().max(2_000).nullable().optional(),
-});
-
-export const knowledgeGapContributionRequestSchema = z.object({
-  content: z.string().min(1).max(20_000),
-  reference_urls: z.array(z.string()).max(10).default([]),
-  reference_file_ids: z.array(z.string().uuid()).max(10).default([]),
-});
-
 export const knowledgeGapInvestigationSchema = z.object({
   conversation_id: z.string().uuid(),
   knowledge_gap_id: z.string().uuid(),
   workspace_id: z.string().uuid().nullable(),
 });
 
-export type KnowledgeGapAttention = z.infer<typeof knowledgeGapAttentionSchema>;
-export type KnowledgeGapDetail = z.infer<typeof knowledgeGapDetailSchema>;
-export type KnowledgeGapTriageRequest = z.infer<
-  typeof knowledgeGapTriageRequestSchema
->;
-export type KnowledgeGapContributionRequest = z.infer<
-  typeof knowledgeGapContributionRequestSchema
->;
-export type KnowledgeGapContribution = z.infer<
-  typeof knowledgeGapContributionSchema
->;
 export type KnowledgeGapInvestigation = z.infer<
   typeof knowledgeGapInvestigationSchema
 >;

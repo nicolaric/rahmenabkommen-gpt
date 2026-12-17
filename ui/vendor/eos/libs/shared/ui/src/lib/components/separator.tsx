@@ -1,5 +1,5 @@
 import { Separator as SeparatorPrimitive } from '@base-ui/react/separator';
-import { cn } from '@eos/utils';
+import { cn } from '@yeos/utils';
 import * as React from 'react';
 
 function Separator({

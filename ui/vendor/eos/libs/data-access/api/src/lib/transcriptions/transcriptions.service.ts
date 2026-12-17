@@ -1,5 +1,8 @@
-import { apiFetchJson } from '@eos/data-access/shared';
-import { ApiContextOptions, buildContextUrl } from '../context/context';
+import {
+  apiFetchJson,
+  withScope,
+  type ApiContextOptions,
+} from '@yeos/data-access/shared';
 import {
   transcriptionConfigSchema,
   transcriptionResponseSchema,
@@ -16,12 +19,9 @@ export async function getTranscriptionConfig(
   options?: ApiContextOptions,
 ): Promise<TranscriptionConfig> {
   return apiFetchJson(
-    buildContextUrl(`${baseUrl}/config`, organizationId, options),
+    withScope(`${baseUrl}/config`, organizationId, options),
     { method: 'GET' },
-    {
-      responseSchema: transcriptionConfigSchema,
-      schemaName: 'TranscriptionConfig',
-    },
+    { schema: transcriptionConfigSchema },
   );
 }
 
@@ -29,20 +29,16 @@ export async function getTranscriptionConfig(
 export async function transcribeRecording(
   recording: Blob,
   organizationId: string,
-  options?: ApiContextOptions & { language?: string; prompt?: string },
+  options?: ApiContextOptions & { prompt?: string },
 ): Promise<TranscriptionResponse> {
   const formData = new FormData();
   formData.append('file', recording, 'dictation');
-  if (options?.language) formData.append('language', options.language);
   // The text dictated just before, so phrases sent one by one read as one.
   if (options?.prompt) formData.append('prompt', options.prompt);
 
   return apiFetchJson(
-    buildContextUrl(baseUrl, organizationId, options),
+    withScope(baseUrl, organizationId, options),
     { method: 'POST', body: formData },
-    {
-      responseSchema: transcriptionResponseSchema,
-      schemaName: 'TranscriptionResponse',
-    },
+    { schema: transcriptionResponseSchema },
   );
 }

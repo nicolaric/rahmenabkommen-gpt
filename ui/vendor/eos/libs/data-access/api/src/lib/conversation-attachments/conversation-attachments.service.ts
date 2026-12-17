@@ -1,5 +1,9 @@
-import { apiFetch, apiFetchJson } from '@eos/data-access/shared';
-import { ApiContextOptions, buildContextQuery } from '../context/context';
+import {
+  apiFetch,
+  apiFetchJson,
+  withQuery,
+  type ApiContextOptions,
+} from '@yeos/data-access/shared';
 import { conversationAttachmentListResponseSchema } from './conversation-attachments.schemas';
 import type { ConversationAttachmentListResponse } from './conversation-attachments.schemas';
 
@@ -20,12 +24,12 @@ export async function uploadConversationAttachments(
   }
 
   return apiFetchJson(
-    `${baseUrl}?${buildContextQuery(organizationId, options)}`,
+    withQuery(baseUrl, {
+      organizationId,
+      workspaceId: options?.workspaceId || undefined,
+    }),
     { method: 'POST', body: formData },
-    {
-      responseSchema: conversationAttachmentListResponseSchema,
-      schemaName: 'ConversationAttachmentListResponse',
-    },
+    { schema: conversationAttachmentListResponseSchema },
   );
 }
 
@@ -35,18 +39,14 @@ export async function listConversationAttachments(
   organizationId: string,
   options?: ApiContextOptions,
 ): Promise<ConversationAttachmentListResponse> {
-  const params = new URLSearchParams(
-    buildContextQuery(organizationId, options),
-  );
-  for (const id of ids) params.append('ids', id);
-
   return apiFetchJson(
-    `${baseUrl}?${params.toString()}`,
+    withQuery(baseUrl, {
+      organizationId,
+      workspaceId: options?.workspaceId || undefined,
+      ids,
+    }),
     { method: 'GET' },
-    {
-      responseSchema: conversationAttachmentListResponseSchema,
-      schemaName: 'ConversationAttachmentListResponse',
-    },
+    { schema: conversationAttachmentListResponseSchema },
   );
 }
 
@@ -56,22 +56,11 @@ export async function deleteConversationAttachment(
   organizationId: string,
   options?: ApiContextOptions,
 ): Promise<void> {
-  const response = await apiFetch(
-    `${baseUrl}/${attachmentId}?${buildContextQuery(organizationId, options)}`,
+  await apiFetch(
+    withQuery(`${baseUrl}/${attachmentId}`, {
+      organizationId,
+      workspaceId: options?.workspaceId || undefined,
+    }),
     { method: 'DELETE' },
   );
-
-  if (!response.ok) {
-    const error = new Error(`HTTP ${response.status}`) as Error & {
-      status?: number;
-      response?: { data?: unknown };
-    };
-    error.status = response.status;
-    try {
-      error.response = { data: await response.clone().json() };
-    } catch {
-      error.response = { data: await response.clone().text() };
-    }
-    throw error;
-  }
 }

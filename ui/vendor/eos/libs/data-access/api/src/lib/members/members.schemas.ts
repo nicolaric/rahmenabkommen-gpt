@@ -10,8 +10,16 @@ export const memberSchema = z.object({
   email: z.string(),
   state: z.enum(['invited', 'active']),
   role: z.enum(['OWNER', 'ADMIN', 'MEMBER', 'CONVERSATION_ONLY']),
-  // Only reported to organization owners.
-  mfa_enabled: z.boolean().nullable().optional(),
+  // How the member signs in, strongest first: a second factor, a passkey
+  // instead of the password (no second factor), or the password alone.
+  // Only reported to those who manage members.
+  sign_in_security: z
+    .enum(['two_factor', 'passkey', 'password'])
+    .nullable()
+    .optional(),
+  // Invited by email and never signed in, so their link may have expired.
+  // Only reported to those who manage members.
+  invitation_pending: z.boolean().optional(),
 });
 
 export type Member = z.infer<typeof memberSchema>;

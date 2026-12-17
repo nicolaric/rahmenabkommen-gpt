@@ -1,9 +1,9 @@
 import {
   apiFetch,
   apiFetchJson,
-  RequestContext,
-  validateRequestSchema,
-} from '@eos/data-access/shared';
+  withQuery,
+  type ApiContext,
+} from '@yeos/data-access/shared';
 import {
   addMembersRequestSchema,
   memberResponseSchema,
@@ -19,56 +19,59 @@ const baseUrl = `${import.meta.env.VITE_API_URL}/organizations/members`;
 
 export async function listMembers(
   organizationId: string,
-  request: Request,
   pagination: { page: number; pageSize: number },
+  context?: ApiContext,
 ): Promise<MemberResponse> {
   return apiFetchJson(
-    `${baseUrl}?organizationId=${organizationId}&page_size=${pagination.pageSize}&page=${pagination.page}`,
+    withQuery(baseUrl, {
+      organizationId,
+      page_size: pagination.pageSize,
+      page: pagination.page,
+    }),
     {},
-    {
-      request,
-      responseSchema: memberResponseSchema,
-      schemaName: 'MemberResponse',
-    },
+    { ctx: context, schema: memberResponseSchema },
   );
 }
 
 export async function addMembers(
   organizationId: string,
   payload: AddMembersRequest,
-): Promise<Response> {
-  validateRequestSchema(addMembersRequestSchema, payload, {
-    url: `${baseUrl}?organizationId=${organizationId}`,
-    schemaName: 'AddMembersRequest',
-  });
-  return apiFetch(`${baseUrl}?organizationId=${organizationId}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(payload),
-  });
+): Promise<void> {
+  await apiFetch(
+    withQuery(baseUrl, { organizationId }),
+    { method: 'POST' },
+    { body: payload, requestSchema: addMembersRequestSchema },
+  );
 }
 
 export async function removeMember(
   memberId: string,
   organizationId: string,
-): Promise<Response> {
-  return apiFetch(`${baseUrl}/${memberId}?organizationId=${organizationId}`, {
+): Promise<void> {
+  await apiFetch(withQuery(`${baseUrl}/${memberId}`, { organizationId }), {
     method: 'DELETE',
   });
 }
 
+/** Emails a new invite link to a member who never signed in (409 otherwise). */
+export async function resendMemberInvitation(
+  memberId: string,
+  organizationId: string,
+): Promise<void> {
+  await apiFetch(
+    withQuery(`${baseUrl}/${memberId}/invitation`, { organizationId }),
+    { method: 'POST' },
+  );
+}
+
 export async function leaveOrganization(
   organizationId: string,
-  context?: RequestContext,
-): Promise<Response> {
-  return apiFetch(
-    `${baseUrl}/me?organizationId=${organizationId}`,
-    {
-      method: 'DELETE',
-    },
-    context,
+  context?: ApiContext,
+): Promise<void> {
+  await apiFetch(
+    withQuery(`${baseUrl}/me`, { organizationId }),
+    { method: 'DELETE' },
+    { ctx: context },
   );
 }
 
@@ -76,19 +79,10 @@ export async function updateMemberRole(
   memberId: string,
   organizationId: string,
   payload: UpdateMemberRoleRequest,
-): Promise<Response> {
-  validateRequestSchema(updateMemberRoleRequestSchema, payload, {
-    url: `${baseUrl}/${memberId}/role?organizationId=${organizationId}`,
-    schemaName: 'UpdateMemberRoleRequest',
-  });
-  return apiFetch(
-    `${baseUrl}/${memberId}/role?organizationId=${organizationId}`,
-    {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    },
+): Promise<void> {
+  await apiFetch(
+    withQuery(`${baseUrl}/${memberId}/role`, { organizationId }),
+    { method: 'PATCH' },
+    { body: payload, requestSchema: updateMemberRoleRequestSchema },
   );
 }

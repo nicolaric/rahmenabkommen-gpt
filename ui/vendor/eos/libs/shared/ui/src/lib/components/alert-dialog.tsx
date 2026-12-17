@@ -1,5 +1,5 @@
 import { AlertDialog as AlertDialogPrimitive } from '@base-ui/react/alert-dialog';
-import { cn } from '@eos/utils';
+import { cn } from '@yeos/utils';
 import * as React from 'react';
 import { Button } from './button';
 

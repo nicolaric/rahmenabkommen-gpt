@@ -1,10 +1,10 @@
+import { chatKitLocales } from '@yeos/shared/chat-kit/locales';
 import type { ResourceLanguage } from 'i18next';
 import common from './common';
-import conversation from './conversation';
 import help from './help';
 
 export default {
   common,
-  conversation,
+  chatKit: chatKitLocales.fr,
   help,
 } satisfies ResourceLanguage;

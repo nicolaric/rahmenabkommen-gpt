@@ -4,7 +4,8 @@ import {
     ChevronRightIcon,
     MoreHorizontalIcon,
 } from 'lucide-react';
-import { cn } from '@eos/utils';
+import { cn } from '@yeos/utils';
+import { Link, useInRouterContext } from 'react-router';
 import { Button, buttonVariants } from './button';
 
 function Pagination({ className, ...props }: React.ComponentProps<'nav'>) {
@@ -41,58 +42,77 @@ type PaginationLinkProps = {
 } & Pick<React.ComponentProps<typeof Button>, 'size'> &
     React.ComponentProps<'a'>;
 
+/**
+ * Pass `href` (for example `?page=3`) so the page is a real link: reachable by
+ * Tab and openable in a new tab. Inside a router it becomes a client-side
+ * `Link`. Without `href` it is not focusable, so only use that for the
+ * current page.
+ */
 function PaginationLink({
     className,
     isActive,
     size = 'icon',
+    href,
     ...props
 }: PaginationLinkProps) {
-    return (
-        <a
-            aria-current={isActive ? 'page' : undefined}
-            data-slot="pagination-link"
-            data-active={isActive}
-            className={cn(
-                buttonVariants({
-                    variant: isActive ? 'outline' : 'ghost',
-                    size,
-                }),
-                className,
-            )}
-            {...props}
-        />
-    );
+    const inRouter = useInRouterContext();
+    const shared = {
+        'aria-current': isActive ? ('page' as const) : undefined,
+        'data-slot': 'pagination-link',
+        'data-active': isActive,
+        className: cn(
+            buttonVariants({
+                variant: isActive ? 'outline' : 'ghost',
+                size,
+            }),
+            className,
+        ),
+    };
+
+    if (inRouter && typeof href === 'string') {
+        return <Link to={href} {...shared} {...props} />;
+    }
+
+    return <a href={href} {...shared} {...props} />;
 }
 
 function PaginationPrevious({
     className,
+    label = 'Previous',
     ...props
-}: React.ComponentProps<typeof PaginationLink>) {
+}: React.ComponentProps<typeof PaginationLink> & {
+    /** Visible text and accessible name; pass a translated string. */
+    label?: string;
+}) {
     return (
         <PaginationLink
-            aria-label="Go to previous page"
+            aria-label={label}
             size="default"
             className={cn('gap-1 px-2.5 sm:pl-2.5', className)}
             {...props}
         >
             <ChevronLeftIcon />
-            <span className="hidden sm:block">Previous</span>
+            <span className="hidden sm:block">{label}</span>
         </PaginationLink>
     );
 }
 
 function PaginationNext({
     className,
+    label = 'Next',
     ...props
-}: React.ComponentProps<typeof PaginationLink>) {
+}: React.ComponentProps<typeof PaginationLink> & {
+    /** Visible text and accessible name; pass a translated string. */
+    label?: string;
+}) {
     return (
         <PaginationLink
-            aria-label="Go to next page"
+            aria-label={label}
             size="default"
             className={cn('gap-1 px-2.5 sm:pr-2.5', className)}
             {...props}
         >
-            <span className="hidden sm:block">Next</span>
+            <span className="hidden sm:block">{label}</span>
             <ChevronRightIcon />
         </PaginationLink>
     );

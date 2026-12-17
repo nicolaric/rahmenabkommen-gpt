@@ -6,6 +6,7 @@ export const mcpAuthTypeSchema = z.enum([
   'api_key_header',
   'bearer_token',
   'oauth2',
+  'oauth2_per_user',
   'first_party_slack',
   'first_party_rovo',
   'first_party_gmail',
@@ -14,12 +15,18 @@ export const mcpAuthTypeSchema = z.enum([
   'first_party_m365_mail',
   'first_party_m365_calendar',
   'first_party_m365_teams',
-  'first_party_m365_files',
 ]);
 export const mcpOAuth2ModeSchema = z.enum([
   'authorization_code',
   'client_credentials',
   'refresh_token',
+]);
+
+/** The requesting member's own sign-in to a per-user connection. */
+export const mcpMemberConnectionStatusSchema = z.enum([
+  'not_connected',
+  'connected',
+  'reconnect_required',
 ]);
 
 export const mcpHeaderRequestSchema = z.object({
@@ -39,6 +46,7 @@ export const mcpOAuth2RequestSchema = z.object({
   // API discovers the endpoints from the issuer's OpenID configuration.
   token_url: z.string().optional(),
   issuer: z.string().nullable().optional(),
+  revocation_url: z.string().nullable().optional(),
   client_id: z.string().nullable().optional(),
   client_secret: z.string().nullable().optional(),
   scopes: z.array(z.string()).default([]),
@@ -76,6 +84,19 @@ export const mcpAuthResponseSchema = z.object({
   oauth2: mcpOAuth2ResponseSchema.nullable().optional(),
 });
 
+/**
+ * Whether calling a tool needs a person's approval first: `auto` follows the
+ * tool's own hints and the approval policy, `always`/`never` override it.
+ */
+export const mcpToolApprovalOverrideSchema = z.enum([
+  'auto',
+  'always',
+  'never',
+]);
+export type McpToolApprovalOverride = z.infer<
+  typeof mcpToolApprovalOverrideSchema
+>;
+
 export const mcpToolSchema = z.object({
   id: z.string(),
   server_id: z.string(),
@@ -89,6 +110,11 @@ export const mcpToolSchema = z.object({
   last_error: z.string().nullable().optional(),
   created_at: z.string(),
   updated_at: z.string(),
+  // Hints the MCP server declares; older API responses omit them.
+  read_only_hint: z.boolean().nullable().optional(),
+  destructive_hint: z.boolean().nullable().optional(),
+  // Missing means `auto`.
+  approval_override: mcpToolApprovalOverrideSchema.optional(),
 });
 
 export const mcpServerSchema = z.object({
@@ -105,11 +131,32 @@ export const mcpServerSchema = z.object({
   created_at: z.string(),
   updated_at: z.string(),
   tools: z.array(mcpToolSchema).default([]),
+  // Set for per-user connections only.
+  my_connection_status: mcpMemberConnectionStatusSchema.nullable().optional(),
 });
 
 export const mcpServerListResponseSchema = z.object({
   data: z.array(mcpServerSchema),
   count: z.number(),
+});
+
+/** What members without admin rights see: per-user connections only. */
+export const mcpMemberServerSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  auth_type: z.literal('oauth2_per_user'),
+  enabled: z.boolean(),
+  my_connection_status: mcpMemberConnectionStatusSchema,
+});
+
+export const mcpMemberServerListResponseSchema = z.object({
+  view: z.literal('member'),
+  data: z.array(mcpMemberServerSchema),
+  count: z.number(),
+});
+
+export const mcpMemberConnectionStartRequestSchema = z.object({
+  redirect_after: z.string().nullable().optional(),
 });
 
 export const mcpServerCreateRequestSchema = z
@@ -139,6 +186,17 @@ export const mcpToolUpdateRequestSchema = z.object({
   description: z.string().nullable().optional(),
   input_schema: z.record(z.string(), z.unknown()).optional(),
   enabled: z.boolean().optional(),
+  approval_override: mcpToolApprovalOverrideSchema.optional(),
+});
+
+/** One approval level for every tool of a server. */
+export const mcpServerToolsApprovalRequestSchema = z
+  .object({ approval_override: mcpToolApprovalOverrideSchema })
+  .strict();
+
+export const mcpToolListResponseSchema = z.object({
+  data: z.array(mcpToolSchema),
+  count: z.number(),
 });
 
 export const mcpDiscoverRequestSchema = z.object({
@@ -183,20 +241,6 @@ export const mcpOAuth2StartResponseSchema = z.object({
   authorization_url: z.string(),
 });
 
-export const mcpOAuth2StatusResponseSchema = z.object({
-  status: z.enum([
-    'not_configured',
-    'configured',
-    'connected',
-    'reconnect_required',
-  ]),
-  provider: z.string().nullable().optional(),
-  scopes: z.array(z.string()).default([]),
-  expires_at: z.string().nullable().optional(),
-  has_access_token: z.boolean(),
-  has_refresh_token: z.boolean(),
-});
-
 export const mcpTestConnectionResponseSchema = z.object({
   ok: z.boolean(),
   message: z.string(),
@@ -215,6 +259,16 @@ export type McpAuthRequest = z.infer<typeof mcpAuthRequestSchema>;
 export type McpTool = z.infer<typeof mcpToolSchema>;
 export type McpServer = z.infer<typeof mcpServerSchema>;
 export type McpServerListResponse = z.infer<typeof mcpServerListResponseSchema>;
+export type McpMemberConnectionStatus = z.infer<
+  typeof mcpMemberConnectionStatusSchema
+>;
+export type McpMemberServer = z.infer<typeof mcpMemberServerSchema>;
+export type McpMemberServerListResponse = z.infer<
+  typeof mcpMemberServerListResponseSchema
+>;
+export type McpMemberConnectionStartRequest = z.infer<
+  typeof mcpMemberConnectionStartRequestSchema
+>;
 export type McpServerCreateRequest = z.infer<
   typeof mcpServerCreateRequestSchema
 >;
@@ -222,6 +276,10 @@ export type McpServerUpdateRequest = z.infer<
   typeof mcpServerUpdateRequestSchema
 >;
 export type McpToolUpdateRequest = z.infer<typeof mcpToolUpdateRequestSchema>;
+export type McpServerToolsApprovalRequest = z.infer<
+  typeof mcpServerToolsApprovalRequestSchema
+>;
+export type McpToolListResponse = z.infer<typeof mcpToolListResponseSchema>;
 export type McpDiscoverRequest = z.infer<typeof mcpDiscoverRequestSchema>;
 export type McpDiscoverResponse = z.infer<typeof mcpDiscoverResponseSchema>;
 export type McpOAuth2DiscoveryResponse = z.infer<
@@ -233,9 +291,6 @@ export type McpOAuth2CallbackUrlResponse = z.infer<
 >;
 export type McpOAuth2StartResponse = z.infer<
   typeof mcpOAuth2StartResponseSchema
->;
-export type McpOAuth2StatusResponse = z.infer<
-  typeof mcpOAuth2StatusResponseSchema
 >;
 export type McpTestConnectionResponse = z.infer<
   typeof mcpTestConnectionResponseSchema

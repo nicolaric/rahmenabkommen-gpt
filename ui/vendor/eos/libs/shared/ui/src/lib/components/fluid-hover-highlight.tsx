@@ -1,6 +1,6 @@
 'use client';
 
-import { cn } from '@eos/utils';
+import { cn } from '@yeos/utils';
 import {
   AnimatePresence,
   motion,

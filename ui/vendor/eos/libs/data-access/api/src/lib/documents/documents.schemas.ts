@@ -1,25 +1,5 @@
 import { z } from 'zod';
 
-export const documentTemplateSchema = z.object({
-  id: z.string(),
-  file_id: z.string(),
-  organization_id: z.string(),
-  workspace_id: z.string().nullable().optional(),
-  template_key: z.string(),
-  name: z.string(),
-  description: z.string().nullable().optional(),
-  tags: z.array(z.string()).default([]),
-  format: z.enum(['docx', 'dotx']),
-  status: z.enum(['active', 'archived', 'unavailable']),
-  version: z.number(),
-  content_hash: z.string(),
-  placeholders: z.array(z.string()).default([]),
-  created_at: z.string().nullable().optional(),
-  updated_at: z.string().nullable().optional(),
-});
-
-export type DocumentTemplate = z.infer<typeof documentTemplateSchema>;
-
 export const documentMetadataSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -62,6 +42,22 @@ export const websiteIngestRequestSchema = z.object({
   tags: z.array(z.string()).default([]),
 });
 
+export const documentTagListSchema = z.array(z.string());
+
+export const documentSortFields = ['name', 'createdAt', 'status'] as const;
+export type DocumentSortField = (typeof documentSortFields)[number];
+export type DocumentSortOrder = 'asc' | 'desc';
+export type DocumentStatus = z.infer<typeof documentMetadataSchema>['status'];
+
+export type DocumentListFilters = {
+  tags?: string[];
+  status?: DocumentStatus[];
+  fileType?: string[];
+  includeTemplates?: boolean;
+  sort?: DocumentSortField;
+  order?: DocumentSortOrder;
+};
+
 export type DocumentMetadata = z.infer<typeof documentMetadataSchema>;
 export type DocumentTagsUpdateRequest = z.infer<
   typeof documentTagsUpdateRequestSchema
@@ -78,6 +74,25 @@ export const documentPaginationSchema = z.object({
 });
 
 export type DocumentPagination = z.infer<typeof documentPaginationSchema>;
+
+/** A reusable DOCX/DOTX template, with the placeholders found in it. */
+export const documentTemplateSchema = z.object({
+  id: z.string(),
+  file_id: z.string(),
+  workspace_id: z.string().nullable().optional(),
+  name: z.string(),
+  description: z.string().nullable().optional(),
+  format: z.string(),
+  version: z.number().default(1),
+  placeholders: z.array(z.string()).default([]),
+  include_in_knowledge_base: z.boolean().default(false),
+  created_at: z.string().nullable().optional(),
+  updated_at: z.string().nullable().optional(),
+});
+
+export const documentTemplateListSchema = z.array(documentTemplateSchema);
+
+export type DocumentTemplate = z.infer<typeof documentTemplateSchema>;
 
 export const bulkDownloadDocumentsRequestSchema = z.object({
   file_ids: z.array(z.string()).min(1).max(100),
@@ -190,3 +205,18 @@ export const documentUploadBatchResponseSchema = z.object({
 export type DocumentUploadBatchResponse = z.infer<
   typeof documentUploadBatchResponseSchema
 >;
+
+/** What a cited file is called, for its chip and viewer. */
+export const citedFileMetadataSchema = z.object({
+  file_id: z.string(),
+  name: z.string(),
+  fileType: z.string().nullish(),
+  source_provider: z.string().nullish(),
+  source_url: z.string().nullish(),
+});
+
+export type CitedFileMetadata = z.infer<typeof citedFileMetadataSchema>;
+
+export const citedFileMetadataResponseSchema = z.object({
+  files: z.array(citedFileMetadataSchema),
+});

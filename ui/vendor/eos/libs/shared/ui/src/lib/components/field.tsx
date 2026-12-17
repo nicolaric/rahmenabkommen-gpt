@@ -1,4 +1,4 @@
-import { cn } from '@eos/utils';
+import { cn } from '@yeos/utils';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { useMemo } from 'react';
 import { Label } from './label';
@@ -52,7 +52,7 @@ function FieldGroup({ className, ...props }: React.ComponentProps<'div'>) {
 }
 
 const fieldVariants = cva(
-    'group/field flex w-full gap-3 data-[invalid=true]:text-red-500 dark:data-[invalid=true]:text-red-900',
+    'group/field flex w-full gap-3 data-[invalid=true]:text-red-500 dark:data-[invalid=true]:text-red-400',
     {
         variants: {
             orientation: {
@@ -114,7 +114,7 @@ function FieldLabel({
             className={cn(
                 'group/field-label peer/field-label flex w-fit gap-2 leading-snug group-data-[disabled=true]/field:opacity-50',
                 'has-[>[data-slot=field]]:w-full has-[>[data-slot=field]]:flex-col has-[>[data-slot=field]]:rounded-md has-[>[data-slot=field]]:border [&>*]:data-[slot=field]:p-4',
-                'has-data-checked:bg-slate-900/5 has-data-checked:border-slate-900 dark:has-data-checked:bg-slate-900/10 dark:has-data-checked:bg-slate-50/5 dark:has-data-checked:border-slate-50 dark:dark:has-data-checked:bg-slate-50/10',
+                'has-data-checked:bg-slate-900/5 has-data-checked:border-slate-900 dark:has-data-checked:bg-slate-50/10 dark:has-data-checked:border-slate-50',
                 className,
             )}
             {...props}
@@ -220,7 +220,7 @@ function FieldError({
             role="alert"
             data-slot="field-error"
             className={cn(
-                'text-red-500 text-sm font-normal dark:text-red-900',
+                'text-red-500 text-sm font-normal dark:text-red-400',
                 className,
             )}
             {...props}

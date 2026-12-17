@@ -1,13 +1,8 @@
 import {
   ConversationComponent,
   ConversationInput,
-  openaiConversationStreamManager,
-  useOpenAIConversationStream,
-  getApiErrorMessage,
-  type ConversationStreamMessage,
-  quotePassage,
-} from '@eos/app-ui/shared/client';
-import { cancelConversationRequest } from '@eos/data-access/api';
+  useConversationSession,
+} from '@yeos/shared/chat-kit';
 import {
   Button,
   Dialog,
@@ -19,7 +14,8 @@ import {
   MessageScrollerButton,
   MessageScrollerProvider,
   MessageScrollerViewport,
-} from '@eos/shared/ui';
+  Switch,
+} from '@yeos/shared/ui';
 import { LoaderCircle, Share2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -30,25 +26,32 @@ import type { action as syncAction } from './action.sync-conversation';
 
 const ORGANIZATION_ID = import.meta.env.VITE_YEOS_ORGANIZATION_ID as string;
 const FRONTEND_URL = import.meta.env.VITE_FRONTEND_URL as string;
+// yeos tag of the treaty documents. When set, answers use only those documents
+// unless the visitor turns on EU law; then every document (treaties and the
+// adopted EU acts) is searched. Unset: no switch, every document is searched.
+const TREATY_TAG = (
+  import.meta.env.VITE_YEOS_TREATY_TAG as string | undefined
+)?.trim();
+const INCLUDE_EU_LAW_KEY = 'includeEuLaw';
 
 export default function Index() {
   const { t } = useTranslation('common');
-  const { t: tConversation } = useTranslation('conversation');
-  const [conversationId, setConversationId] = useState<string | null>(null);
-  const [message, setMessage] = useState('');
-  const [isSending, setIsSending] = useState(false);
-  const [messages, setMessages] = useState<ConversationStreamMessage[]>([]);
-  const [scrollToMessageId, setScrollToMessageId] = useState<string | null>(
-    null,
-  );
-  const [quotedPassage, setQuotedPassage] = useState<string | null>(null);
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const streamState = useOpenAIConversationStream(conversationId ?? '');
+  const [includeEuLaw, setIncludeEuLaw] = useState(false);
   const syncFetcher = useFetcher<typeof syncAction>();
   const shareFetcher = useFetcher<typeof syncAction>();
 
-  const isStreaming = Boolean(streamState?.isStreaming);
+  // Sending, the running answer, the quoted passage and cancelling
+  const session = useConversationSession({
+    organizationId: ORGANIZATION_ID,
+    requireDocumentSources: true,
+    documentContext:
+      TREATY_TAG && !includeEuLaw
+        ? { scope: 'tagged', document_tags: [TREATY_TAG], document_ids: [] }
+        : null,
+  });
+  const { conversationId, isStreaming, messages, inputRef } = session;
+
   const sharedId =
     shareFetcher.data && 'id' in shareFetcher.data
       ? shareFetcher.data.id
@@ -56,32 +59,33 @@ export default function Index() {
   const shareUrl = sharedId ? `${FRONTEND_URL}/conversations/${sharedId}` : '';
 
   const resetConversation = useCallback(() => {
-    setConversationId(null);
-    setMessage('');
-    setIsSending(false);
-    setMessages([]);
-    setScrollToMessageId(null);
-    setQuotedPassage(null);
-    textareaRef.current?.focus();
-  }, []);
+    session.reset();
+    inputRef.current?.focus();
+  }, [session.reset, inputRef]);
 
   useEffect(() => {
-    textareaRef.current?.focus();
+    inputRef.current?.focus();
+  }, [inputRef]);
+
+  // The choice is remembered in the browser (read after hydration, so the
+  // server render and the first client render agree).
+  useEffect(() => {
+    if (!TREATY_TAG) return;
+    try {
+      setIncludeEuLaw(localStorage.getItem(INCLUDE_EU_LAW_KEY) === '1');
+    } catch {
+      // storage unavailable (e.g. blocked): keep the default
+    }
   }, []);
 
-  useEffect(() => {
-    const streamMessage = streamState?.message;
-    if (!streamMessage) return;
-
-    setMessages((prev) => {
-      const index = prev.findIndex((msg) => msg.id === streamMessage.id);
-      if (index === -1) return [...prev, streamMessage];
-      if (prev[index] === streamMessage) return prev;
-      const next = [...prev];
-      next[index] = streamMessage;
-      return next;
-    });
-  }, [streamState?.message]);
+  const handleIncludeEuLawChange = (checked: boolean) => {
+    setIncludeEuLaw(checked);
+    try {
+      localStorage.setItem(INCLUDE_EU_LAW_KEY, checked ? '1' : '0');
+    } catch {
+      // ignore
+    }
+  };
 
   // Store every finished answer for the stats page and later sharing
   const wasStreamingRef = useRef(false);
@@ -104,97 +108,6 @@ export default function Index() {
     }
   }, [shareFetcher.state, shareFetcher.data, t]);
 
-  const sendQuestion = async (rawQuestion: string) => {
-    const question = rawQuestion.trim();
-    if (isSending || !question) return;
-
-    const requestId = crypto.randomUUID();
-    setMessage('');
-    setIsSending(true);
-    setScrollToMessageId(requestId);
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: requestId,
-        question,
-        answer: '',
-        timestamp: new Date().toISOString(),
-        sources: [],
-        citations: [],
-        tool_web_traces: [],
-        rating: null,
-        agent_id: null,
-        agent_name: null,
-      },
-    ]);
-
-    try {
-      const serverConversationId = await openaiConversationStreamManager.start({
-        conversationId: conversationId ?? undefined,
-        organizationId: ORGANIZATION_ID,
-        requestId,
-        initialQuestion: question,
-        requireDocumentSources: true,
-      });
-
-      if (!serverConversationId) {
-        throw new Error('Failed to create conversation');
-      }
-      setConversationId(serverConversationId);
-    } catch (error) {
-      setMessages((prev) => prev.filter((msg) => msg.id !== requestId));
-      setScrollToMessageId((current) =>
-        current === requestId ? null : current,
-      );
-      toast.error(
-        getApiErrorMessage(error, tConversation('messageCouldNotBeSent')),
-      );
-    } finally {
-      setIsSending(false);
-    }
-  };
-
-  const handleAskAboutPassage = (passage: string) => {
-    setQuotedPassage(passage);
-    requestAnimationFrame(() => {
-      const textarea = textareaRef.current;
-      if (!textarea) return;
-      textarea.focus();
-      textarea.setSelectionRange(textarea.value.length, textarea.value.length);
-    });
-  };
-
-  const handleSendMessage = () => {
-    if (isSending || !message.trim()) return;
-    // A quoted passage travels as a Markdown quote above the question.
-    const question = quotedPassage
-      ? `${quotePassage(quotedPassage)}${message}`
-      : message;
-    setQuotedPassage(null);
-    sendQuestion(question);
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.ctrlKey) {
-      e.preventDefault();
-      handleSendMessage();
-    }
-  };
-
-  // While an answer streams, the send button turns into a stop button
-  const handleCancel = async () => {
-    if (!conversationId || !streamState?.requestId || streamState.isCancelling)
-      return;
-    openaiConversationStreamManager.setCancelling(conversationId, true);
-    try {
-      await cancelConversationRequest(streamState.requestId, ORGANIZATION_ID);
-      openaiConversationStreamManager.cancel(conversationId);
-    } catch (error) {
-      toast.error(getApiErrorMessage(error, tConversation('cancelFailed')));
-      openaiConversationStreamManager.setCancelling(conversationId, false);
-    }
-  };
-
   const handleShare = () => {
     if (!conversationId) return;
     shareFetcher.submit(
@@ -204,21 +117,25 @@ export default function Index() {
   };
 
   const input = (
-    <ConversationInput
-      ref={textareaRef}
-      quote={quotedPassage}
-      onRemoveQuote={() => setQuotedPassage(null)}
-      message={message}
-      setMessage={setMessage}
-      handleSendMessage={handleSendMessage}
-      isButtonLoading={isSending}
-      isGenerating={isStreaming}
-      isCancelling={Boolean(streamState?.isCancelling)}
-      handleCancel={handleCancel}
-      onKeyDown={handleKeyDown}
-      placeholder={t('askYourQuestion')}
-      className="mx-auto max-w-2xl"
-    />
+    <div className="mx-auto w-full max-w-2xl">
+      <ConversationInput
+        {...session.input}
+        placeholder={t('askYourQuestion')}
+      />
+      {TREATY_TAG && (
+        <label
+          className="text-muted-foreground mt-2 flex w-fit cursor-pointer items-center gap-2 text-sm"
+          title={t('includeEuLawHint')}
+        >
+          <Switch
+            size="sm"
+            checked={includeEuLaw}
+            onCheckedChange={handleIncludeEuLawChange}
+          />
+          {t('includeEuLaw')}
+        </label>
+      )}
+    </div>
   );
 
   if (messages.length === 0) {
@@ -240,22 +157,26 @@ export default function Index() {
                 {t('appName')}
               </h1>
             </div>
-            <p className="text-base text-balance text-muted-foreground md:text-xl">
+            <p className="text-muted-foreground text-base text-balance md:text-xl">
               {t('intro')}
             </p>
           </div>
           <div className="w-full">{input}</div>
-          <p className="text-center text-sm text-muted-foreground">
+          <p className="text-muted-foreground text-center text-sm">
             {t('disclaimer')}
           </p>
           <a
             href="https://yeos.ai"
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
+            className="text-muted-foreground hover:text-foreground flex items-center gap-2 text-sm"
           >
             {t('poweredBy')}
-            <img src="https://yeos.ai/img/logo-short.svg" alt="" className="size-4" />
+            <img
+              src="https://yeos.ai/img/logo-short.svg"
+              alt=""
+              className="size-4"
+            />
             yeos.ai
           </a>
         </main>
@@ -270,7 +191,9 @@ export default function Index() {
           variant="ghost"
           size="icon"
           aria-label={t('share.button')}
-          disabled={!conversationId || isStreaming || shareFetcher.state !== 'idle'}
+          disabled={
+            !conversationId || isStreaming || shareFetcher.state !== 'idle'
+          }
           onClick={handleShare}
         >
           {shareFetcher.state !== 'idle' ? (
@@ -290,26 +213,9 @@ export default function Index() {
               <MessageScrollerViewport>
                 <div className="mx-auto w-full max-w-3xl px-2 py-6 pb-28 sm:px-4">
                   <ConversationComponent
-                    messages={messages}
-                    scrollToMessageId={scrollToMessageId}
+                    {...session.view}
                     hideWorkingStatus
-                    statusMessage={streamState?.statusMessage}
-                    statusTimings={streamState?.statusTimings}
-                    activeTeamId={ORGANIZATION_ID}
-                    isSending={isSending || isStreaming}
-                    traceEventsByMessageId={
-                      streamState?.traceEventsByMessageId ?? {}
-                    }
-                    outputBlocksByMessageId={
-                      streamState?.outputBlocksByMessageId ?? {}
-                    }
-                    disableEdit
-                    followUpQuestions={streamState?.followUpQuestions ?? []}
-                    clarificationQuestions={
-                      streamState?.clarificationQuestions ?? []
-                    }
-                    onFollowUpQuestion={sendQuestion}
-                    onAskAboutPassage={handleAskAboutPassage}
+                    organizationId={ORGANIZATION_ID}
                   />
                 </div>
               </MessageScrollerViewport>
@@ -319,7 +225,7 @@ export default function Index() {
         </div>
         <div
           data-mobile-composer
-          className="sticky bottom-0 z-20 shrink-0 border-t border-border bg-card/95 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur"
+          className="border-border bg-card/95 sticky bottom-0 z-20 shrink-0 border-t p-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur"
         >
           {input}
         </div>
@@ -330,7 +236,7 @@ export default function Index() {
             <DialogTitle>{t('share.title')}</DialogTitle>
             <DialogDescription>{t('share.description')}</DialogDescription>
           </DialogHeader>
-          <div className="flex items-center gap-2 rounded-lg border border-border p-2">
+          <div className="border-border flex items-center gap-2 rounded-lg border p-2">
             <input
               type="text"
               readOnly

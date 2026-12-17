@@ -1,20 +1,40 @@
 import {
   apiFetch,
   apiFetchJson,
-  RequestContext,
-  validateRequestSchema,
-} from '@eos/data-access/shared';
+  isApiErrorStatus,
+  withQuery,
+  type ApiContext,
+} from '@yeos/data-access/shared';
 import type {
+  AuditEventFilters,
+  AuditEventsPage,
   AdminOrganizationListResponse,
+  AdminOrganizationSegment,
+  AdminOrganizationSortField,
+  BetaFeatureListResponse,
+  ChatApprovalPolicy,
+  ChatApprovalPolicyResponse,
+  DeltosSharingSettings,
+  OrganizationBetaFeaturesResponse,
   OrganizationCreateRequest,
+  OrganizationListResponse,
   OrganizationLocaleResponse,
   OrganizationLogoResponse,
   OrganizationResponse,
   OrganizationUpdateRequest,
+  OverageUsageResponse,
 } from './organizations.schemas';
 import {
   adminOrganizationListResponseSchema,
+  auditEventsPageSchema,
+  betaFeatureListResponseSchema,
+  chatApprovalPolicyResponseSchema,
+  DEFAULT_CHAT_APPROVAL_POLICY,
+  deltosSharingSettingsSchema,
+  organizationBetaFeaturesRequestSchema,
+  organizationBetaFeaturesResponseSchema,
   organizationCreateRequestSchema,
+  organizationListResponseSchema,
   organizationLocaleResponseSchema,
   organizationLogoResponseSchema,
   organizationResponseSchema,
@@ -24,91 +44,127 @@ import {
 
 const baseUrl = `${import.meta.env.VITE_API_URL}/organizations`;
 
-export async function listAdminOrganizations(
-  options?: { sortBy?: string; sortOrder?: 'asc' | 'desc' },
-  context?: RequestContext,
-): Promise<AdminOrganizationListResponse> {
-  const params = new URLSearchParams();
-  if (options?.sortBy) params.set('sort_by', options.sortBy);
-  if (options?.sortOrder) params.set('sort_order', options.sortOrder);
-  const query = params.toString();
+const organizationUrl = (organizationId: string, path = '') =>
+  withQuery(`${baseUrl}/${organizationId}${path}`, { organizationId });
 
+export async function listOrganizations(
+  context?: ApiContext,
+): Promise<OrganizationListResponse> {
   return apiFetchJson(
-    `${baseUrl}/admin${query ? `?${query}` : ''}`,
+    baseUrl,
     { method: 'GET' },
+    { ctx: context, schema: organizationListResponseSchema },
+  );
+}
+
+export async function listAdminOrganizations(
+  options?: {
+    page?: number;
+    pageSize?: number;
+    sortBy?: AdminOrganizationSortField;
+    sortOrder?: 'asc' | 'desc';
+    search?: string;
+    status?: 'active' | 'deactivated';
+    subscription?: string;
+    betaFeature?: string;
+    createdWithinDays?: number;
+    segment?: AdminOrganizationSegment;
+    kind?: 'business' | 'consumer';
+  },
+  context?: ApiContext,
+): Promise<AdminOrganizationListResponse> {
+  return apiFetchJson(
+    withQuery(`${baseUrl}/admin`, {
+      page: options?.page,
+      page_size: options?.pageSize,
+      sort_by: options?.sortBy,
+      sort_order: options?.sortOrder,
+      search: options?.search,
+      status: options?.status,
+      subscription: options?.subscription,
+      beta_feature: options?.betaFeature,
+      created_within_days: options?.createdWithinDays,
+      segment: options?.segment,
+      kind: options?.kind,
+    }),
+    { method: 'GET' },
+    { ctx: context, schema: adminOrganizationListResponseSchema },
+  );
+}
+
+/** Beta features a global admin can enable per organization. */
+export async function listBetaFeatures(
+  context?: ApiContext,
+): Promise<BetaFeatureListResponse> {
+  return apiFetchJson(
+    `${baseUrl}/admin/beta-features`,
+    { method: 'GET' },
+    { ctx: context, schema: betaFeatureListResponseSchema },
+  );
+}
+
+/** Replace the beta features enabled for one organization (global admin). */
+export async function setOrganizationBetaFeatures(
+  organizationId: string,
+  betaFeatures: string[],
+  context?: ApiContext,
+): Promise<OrganizationBetaFeaturesResponse> {
+  return apiFetchJson(
+    `${baseUrl}/admin/${organizationId}/beta-features`,
+    { method: 'PUT' },
     {
-      ...context,
-      responseSchema: adminOrganizationListResponseSchema,
-      schemaName: 'AdminOrganizationListResponse',
+      ctx: context,
+      body: { beta_features: betaFeatures },
+      requestSchema: organizationBetaFeaturesRequestSchema,
+      schema: organizationBetaFeaturesResponseSchema,
     },
   );
 }
 
 export async function createOrganization(
   payload: OrganizationCreateRequest,
-  context?: RequestContext,
-  options?: { googleAdsClickId?: string | null; skipBilling?: boolean },
+  options?: { skipBilling?: boolean },
+  context?: ApiContext,
 ): Promise<OrganizationResponse> {
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-  };
-  // Forward the Google Ads click ID so the backend can report the signup as a
-  // conversion. Server-side callers must supply it explicitly because, unlike
-  // client calls, they do not pass through the app-ui proxy that injects it.
-  if (options?.googleAdsClickId) {
-    headers['x-eos-google-ads-gclid'] = options.googleAdsClickId;
-  }
+  const headers: Record<string, string> = {};
   if (options?.skipBilling) {
     headers['x-yeos-skip-billing'] = 'true';
   }
   return apiFetchJson(
     baseUrl,
+    { method: 'POST', headers },
     {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(payload),
-    },
-    {
-      ...context,
+      ctx: context,
+      body: payload,
       requestSchema: organizationCreateRequestSchema,
-      responseSchema: organizationResponseSchema,
-      schemaName: 'OrganizationResponse',
-      requestBody: payload,
+      schema: organizationResponseSchema,
     },
   );
 }
 
 export async function getOrganizationDefaultLocale(
   organizationId: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<OrganizationLocaleResponse> {
   return apiFetchJson(
-    `${baseUrl}/${organizationId}/default-locale?organizationId=${organizationId}`,
+    organizationUrl(organizationId, '/default-locale'),
     { method: 'GET' },
-    {
-      ...context,
-      responseSchema: organizationLocaleResponseSchema,
-      schemaName: 'OrganizationLocaleResponse',
-    },
+    { ctx: context, schema: organizationLocaleResponseSchema },
   );
 }
 
 export async function updateOrganizationDefaultLocale(
   organizationId: string,
-  locale: 'en' | 'de' | null,
-  context?: RequestContext,
+  locale: OrganizationLocaleResponse['locale'] | null,
+  context?: ApiContext,
 ): Promise<OrganizationLocaleResponse> {
   return apiFetchJson(
-    `${baseUrl}/${organizationId}/default-locale?organizationId=${organizationId}`,
+    organizationUrl(organizationId, '/default-locale'),
+    { method: 'PATCH' },
     {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ locale }),
-    },
-    {
-      ...context,
-      responseSchema: organizationLocaleResponseSchema,
-      schemaName: 'OrganizationLocaleResponse',
+      ctx: context,
+      body: { locale },
+      schema: organizationLocaleResponseSchema,
     },
   );
 }
@@ -116,48 +172,75 @@ export async function updateOrganizationDefaultLocale(
 export async function updateOrganization(
   organizationId: string,
   payload: OrganizationUpdateRequest,
-  context?: RequestContext,
-): Promise<Response> {
-  validateRequestSchema(organizationUpdateRequestSchema, payload, {
-    url: `${baseUrl}/${organizationId}?organizationId=${organizationId}`,
-    schemaName: 'OrganizationUpdateRequest',
-  });
-  return apiFetch(
-    `${baseUrl}/${organizationId}?organizationId=${organizationId}`,
+  context?: ApiContext,
+): Promise<void> {
+  await apiFetch(
+    organizationUrl(organizationId),
+    { method: 'PUT' },
     {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
+      ctx: context,
+      body: payload,
+      requestSchema: organizationUpdateRequestSchema,
     },
-    context,
+  );
+}
+
+/**
+ * Which actions yeos asks a person to approve during a chat. Readable by any
+ * member; an API without the setting yet answers 404, read as the default.
+ */
+export async function getChatApprovalPolicy(
+  organizationId: string,
+  context?: ApiContext,
+): Promise<ChatApprovalPolicy> {
+  try {
+    const response: ChatApprovalPolicyResponse = await apiFetchJson(
+      organizationUrl(organizationId, '/chat-approval-policy'),
+      { method: 'GET' },
+      { ctx: context, schema: chatApprovalPolicyResponseSchema },
+    );
+    return response.chat_approval_policy;
+  } catch (error) {
+    if (isApiErrorStatus(error, 404)) return DEFAULT_CHAT_APPROVAL_POLICY;
+    throw error;
+  }
+}
+
+/**
+ * Whether the organization allows public deltos links and external email
+ * invitations. Readable by any member; admins change both with
+ * `updateOrganization` (`deltos_public_links`, `deltos_external_email`).
+ */
+export async function getDeltosSharingSettings(
+  organizationId: string,
+  context?: ApiContext,
+): Promise<DeltosSharingSettings> {
+  return apiFetchJson(
+    organizationUrl(organizationId, '/deltos-sharing'),
+    { method: 'GET' },
+    { ctx: context, schema: deltosSharingSettingsSchema },
   );
 }
 
 export async function getOverageUsage(
   organizationId: string,
-  context?: RequestContext,
-): Promise<Response> {
-  return apiFetch(
-    `${baseUrl}/${organizationId}/overage-usage?organizationId=${organizationId}`,
+  context?: ApiContext,
+): Promise<OverageUsageResponse> {
+  return apiFetchJson(
+    organizationUrl(organizationId, '/overage-usage'),
     { method: 'GET' },
-    {
-      ...context,
-      responseSchema: overageUsageResponseSchema,
-      schemaName: 'OverageUsageResponse',
-    },
+    { ctx: context, schema: overageUsageResponseSchema },
   );
 }
 
 export async function deleteOrganization(
   organizationId: string,
-  context?: RequestContext,
-): Promise<Response> {
-  return apiFetch(
+  context?: ApiContext,
+): Promise<void> {
+  await apiFetch(
     `${baseUrl}/${organizationId}`,
     { method: 'DELETE' },
-    context,
+    { ctx: context },
   );
 }
 
@@ -172,13 +255,13 @@ export function organizationLogoUrl(
   organizationId: string,
   contentHash: string,
 ): string {
-  return `${baseUrl}/${organizationId}/logo/${contentHash}.png?organizationId=${organizationId}`;
+  return organizationUrl(organizationId, `/logo/${contentHash}.png`);
 }
 
 export async function uploadOrganizationLogo(
   organizationId: string,
   logo: Blob,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<OrganizationLogoResponse> {
   const body = new FormData();
   body.append('logo', logo, 'logo.png');
@@ -186,23 +269,41 @@ export async function uploadOrganizationLogo(
   // No Content-Type header: fetch derives the multipart boundary from FormData,
   // and setting it manually would omit the boundary and break parsing.
   return apiFetchJson(
-    `${baseUrl}/${organizationId}/logo?organizationId=${organizationId}`,
+    organizationUrl(organizationId, '/logo'),
     { method: 'PUT', body },
-    {
-      ...context,
-      responseSchema: organizationLogoResponseSchema,
-      schemaName: 'OrganizationLogoResponse',
-    },
+    { ctx: context, schema: organizationLogoResponseSchema },
   );
 }
 
 export async function deleteOrganizationLogo(
   organizationId: string,
-  context?: RequestContext,
-): Promise<Response> {
-  return apiFetch(
-    `${baseUrl}/${organizationId}/logo?organizationId=${organizationId}`,
+  context?: ApiContext,
+): Promise<void> {
+  await apiFetch(
+    organizationUrl(organizationId, '/logo'),
     { method: 'DELETE' },
-    context,
+    { ctx: context },
+  );
+}
+
+/** The organization's audit log, newest first. */
+export async function listOrganizationAuditEvents(
+  organizationId: string,
+  options: { before?: string | null; limit?: number } & AuditEventFilters = {},
+  context?: ApiContext,
+): Promise<AuditEventsPage> {
+  return apiFetchJson(
+    withQuery(`${baseUrl}/${organizationId}/audit-events`, {
+      organizationId,
+      before: options.before ?? undefined,
+      limit: options.limit,
+      actor: options.actor ?? undefined,
+      area: options.area ?? undefined,
+      kind: options.kind ?? undefined,
+      since: options.since ?? undefined,
+      until: options.until ?? undefined,
+    }),
+    { method: 'GET' },
+    { ctx: context, schema: auditEventsPageSchema },
   );
 }

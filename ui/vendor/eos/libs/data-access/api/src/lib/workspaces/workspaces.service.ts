@@ -1,9 +1,9 @@
 import {
   apiFetch,
   apiFetchJson,
-  RequestContext,
-  validateRequestSchema,
-} from '@eos/data-access/shared';
+  withQuery,
+  type ApiContext,
+} from '@yeos/data-access/shared';
 import {
   addWorkspaceMembersRequestSchema,
   addWorkspaceMembersResponseSchema,
@@ -14,9 +14,12 @@ import {
   updateWorkspaceMemberRoleRequestSchema,
   updateWorkspaceMemberRoleResponseSchema,
   updateWorkspaceRequestSchema,
+  updateWorkspaceWatcherRequestSchema,
   workspaceListResponseSchema,
   workspaceMemberListResponseSchema,
   workspaceSchema,
+  workspaceWatcherSchema,
+  type WorkspaceWatcher,
 } from './workspaces.schemas';
 import type {
   AddWorkspaceMembersRequest,
@@ -32,66 +35,48 @@ import type {
   WorkspaceListResponse,
   WorkspaceMemberListResponse,
 } from './workspaces.schemas';
-import { buildContextUrl } from '../context/context';
 
 const baseUrl = `${import.meta.env.VITE_API_URL}/workspaces`;
 
+const workspaceUrl = (organizationId: string, path = '') =>
+  withQuery(`${baseUrl}${path}`, { organizationId });
+
 export async function listWorkspaces(
   organizationId: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<WorkspaceListResponse> {
   return apiFetchJson(
-    buildContextUrl(baseUrl, organizationId),
+    workspaceUrl(organizationId),
     {},
-    {
-      ...context,
-      responseSchema: workspaceListResponseSchema,
-      schemaName: 'WorkspaceListResponse',
-    },
+    { ctx: context, schema: workspaceListResponseSchema },
   );
 }
 
 export async function getWorkspace(
   organizationId: string,
   workspaceId: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<Workspace> {
   return apiFetchJson(
-    buildContextUrl(`${baseUrl}/${workspaceId}`, organizationId),
+    workspaceUrl(organizationId, `/${workspaceId}`),
     {},
-    {
-      ...context,
-      responseSchema: workspaceSchema,
-      schemaName: 'WorkspaceResponse',
-    },
+    { ctx: context, schema: workspaceSchema },
   );
 }
 
 export async function createWorkspace(
   organizationId: string,
   payload: CreateWorkspaceRequest,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<Workspace> {
-  validateRequestSchema(createWorkspaceRequestSchema, payload, {
-    url: buildContextUrl(baseUrl, organizationId),
-    schemaName: 'CreateWorkspaceRequest',
-  });
-
   return apiFetchJson(
-    buildContextUrl(baseUrl, organizationId),
+    workspaceUrl(organizationId),
+    { method: 'POST' },
     {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    },
-    {
-      ...context,
+      ctx: context,
+      body: payload,
       requestSchema: createWorkspaceRequestSchema,
-      responseSchema: workspaceSchema,
-      schemaName: 'WorkspaceResponse',
-      requestBody: payload,
+      schema: workspaceSchema,
     },
   );
 }
@@ -100,89 +85,64 @@ export async function updateWorkspace(
   organizationId: string,
   workspaceId: string,
   payload: UpdateWorkspaceRequest,
-  context?: RequestContext,
-): Promise<Response> {
-  validateRequestSchema(updateWorkspaceRequestSchema, payload, {
-    url: buildContextUrl(`${baseUrl}/${workspaceId}`, organizationId),
-    schemaName: 'UpdateWorkspaceRequest',
-  });
-
-  return apiFetch(
-    buildContextUrl(`${baseUrl}/${workspaceId}`, organizationId),
+  context?: ApiContext,
+): Promise<void> {
+  await apiFetch(
+    workspaceUrl(organizationId, `/${workspaceId}`),
+    { method: 'PUT' },
     {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
+      ctx: context,
+      body: payload,
+      requestSchema: updateWorkspaceRequestSchema,
     },
-    context,
   );
 }
 
 export async function disableWorkspace(
   organizationId: string,
   workspaceId: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<DisableWorkspaceResponse> {
   return apiFetchJson(
-    buildContextUrl(`${baseUrl}/${workspaceId}/disable`, organizationId),
-    {
-      method: 'POST',
-    },
-    {
-      ...context,
-      responseSchema: disableWorkspaceResponseSchema,
-      schemaName: 'DisableWorkspaceResponse',
-    },
+    workspaceUrl(organizationId, `/${workspaceId}/disable`),
+    { method: 'POST' },
+    { ctx: context, schema: disableWorkspaceResponseSchema },
   );
 }
 
 export async function enableWorkspace(
   organizationId: string,
   workspaceId: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<EnableWorkspaceResponse> {
   return apiFetchJson(
-    buildContextUrl(`${baseUrl}/${workspaceId}/enable`, organizationId),
-    {
-      method: 'POST',
-    },
-    {
-      ...context,
-      responseSchema: enableWorkspaceResponseSchema,
-      schemaName: 'EnableWorkspaceResponse',
-    },
+    workspaceUrl(organizationId, `/${workspaceId}/enable`),
+    { method: 'POST' },
+    { ctx: context, schema: enableWorkspaceResponseSchema },
   );
 }
 
 export async function deleteWorkspace(
   organizationId: string,
   workspaceId: string,
-  context?: RequestContext,
-): Promise<Response> {
-  return apiFetch(
-    buildContextUrl(`${baseUrl}/${workspaceId}`, organizationId),
-    {
-      method: 'DELETE',
-    },
-    context,
+  context?: ApiContext,
+): Promise<void> {
+  await apiFetch(
+    workspaceUrl(organizationId, `/${workspaceId}`),
+    { method: 'DELETE' },
+    { ctx: context },
   );
 }
 
 export async function listWorkspaceMembers(
   organizationId: string,
   workspaceId: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<WorkspaceMemberListResponse> {
   return apiFetchJson(
-    buildContextUrl(`${baseUrl}/${workspaceId}/members`, organizationId),
+    workspaceUrl(organizationId, `/${workspaceId}/members`),
     {},
-    {
-      ...context,
-      responseSchema: workspaceMemberListResponseSchema,
-      schemaName: 'WorkspaceMemberListResponse',
-    },
+    { ctx: context, schema: workspaceMemberListResponseSchema },
   );
 }
 
@@ -190,28 +150,16 @@ export async function addWorkspaceMembers(
   organizationId: string,
   workspaceId: string,
   payload: AddWorkspaceMembersRequest,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<AddWorkspaceMembersResponse> {
-  validateRequestSchema(addWorkspaceMembersRequestSchema, payload, {
-    url: buildContextUrl(`${baseUrl}/${workspaceId}/members`, organizationId),
-    schemaName: 'AddWorkspaceMembersRequest',
-  });
-
   return apiFetchJson(
-    buildContextUrl(`${baseUrl}/${workspaceId}/members`, organizationId),
+    workspaceUrl(organizationId, `/${workspaceId}/members`),
+    { method: 'POST' },
     {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    },
-    {
-      ...context,
+      ctx: context,
+      body: payload,
       requestSchema: addWorkspaceMembersRequestSchema,
-      responseSchema: addWorkspaceMembersResponseSchema,
-      schemaName: 'AddWorkspaceMembersResponse',
-      requestBody: payload,
+      schema: addWorkspaceMembersResponseSchema,
     },
   );
 }
@@ -220,21 +168,12 @@ export async function removeWorkspaceMember(
   organizationId: string,
   workspaceId: string,
   identityId: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<RemoveWorkspaceMemberResponse> {
   return apiFetchJson(
-    buildContextUrl(
-      `${baseUrl}/${workspaceId}/members/${identityId}`,
-      organizationId,
-    ),
-    {
-      method: 'DELETE',
-    },
-    {
-      ...context,
-      responseSchema: removeWorkspaceMemberResponseSchema,
-      schemaName: 'RemoveWorkspaceMemberResponse',
-    },
+    workspaceUrl(organizationId, `/${workspaceId}/members/${identityId}`),
+    { method: 'DELETE' },
+    { ctx: context, schema: removeWorkspaceMemberResponseSchema },
   );
 }
 
@@ -243,34 +182,46 @@ export async function updateWorkspaceMemberRole(
   workspaceId: string,
   identityId: string,
   payload: UpdateWorkspaceMemberRoleRequest,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<UpdateWorkspaceMemberRoleResponse> {
-  validateRequestSchema(updateWorkspaceMemberRoleRequestSchema, payload, {
-    url: buildContextUrl(
-      `${baseUrl}/${workspaceId}/members/${identityId}/role`,
-      organizationId,
-    ),
-    schemaName: 'UpdateWorkspaceMemberRoleRequest',
-  });
-
   return apiFetchJson(
-    buildContextUrl(
-      `${baseUrl}/${workspaceId}/members/${identityId}/role`,
-      organizationId,
-    ),
+    workspaceUrl(organizationId, `/${workspaceId}/members/${identityId}/role`),
+    { method: 'PATCH' },
     {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    },
-    {
-      ...context,
+      ctx: context,
+      body: payload,
       requestSchema: updateWorkspaceMemberRoleRequestSchema,
-      responseSchema: updateWorkspaceMemberRoleResponseSchema,
-      schemaName: 'UpdateWorkspaceMemberRoleResponse',
-      requestBody: payload,
+      schema: updateWorkspaceMemberRoleResponseSchema,
+    },
+  );
+}
+
+export async function getWorkspaceWatcher(
+  organizationId: string,
+  workspaceId: string,
+  context?: ApiContext,
+): Promise<WorkspaceWatcher> {
+  return apiFetchJson(
+    workspaceUrl(organizationId, `/${workspaceId}/watcher`),
+    { method: 'GET' },
+    { ctx: context, schema: workspaceWatcherSchema },
+  );
+}
+
+export async function setWorkspaceWatcher(
+  organizationId: string,
+  workspaceId: string,
+  enabled: boolean,
+  context?: ApiContext,
+): Promise<WorkspaceWatcher> {
+  return apiFetchJson(
+    workspaceUrl(organizationId, `/${workspaceId}/watcher`),
+    { method: 'PUT' },
+    {
+      ctx: context,
+      body: { enabled },
+      requestSchema: updateWorkspaceWatcherRequestSchema,
+      schema: workspaceWatcherSchema,
     },
   );
 }

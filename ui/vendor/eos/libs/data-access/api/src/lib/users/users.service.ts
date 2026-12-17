@@ -1,95 +1,83 @@
 import {
   apiFetch,
   apiFetchJson,
-  RequestContext,
-} from '@eos/data-access/shared';
+  withQuery,
+  type ApiContext,
+} from '@yeos/data-access/shared';
 import type {
+  ConnectedApp,
   AdminUserListResponse,
-  EffectiveLocaleResponse,
+  AdminUserSegment,
+  AdminUserSortField,
   MfaStatusResponse,
   UpdateProfileRequest,
   ProfileResponse,
 } from './users.schemas';
 import {
+  connectedAppListSchema,
   adminUserListResponseSchema,
-  effectiveLocaleResponseSchema,
   mfaStatusResponseSchema,
   profileResponseSchema,
+  updateProfileRequestSchema,
 } from './users.schemas';
 
 const baseUrl = `${import.meta.env.VITE_API_URL}/users`;
 
 export async function listAdminUsers(
-  context?: RequestContext,
   options?: {
     page?: number;
     pageSize?: number;
-    pageToken?: string;
     organizationId?: string;
+    sortBy?: AdminUserSortField;
+    sortOrder?: 'asc' | 'desc';
+    search?: string;
+    state?: 'active' | 'inactive';
+    signupSource?: string;
+    joinedWithinDays?: number;
+    segment?: AdminUserSegment;
   },
+  context?: ApiContext,
 ): Promise<AdminUserListResponse> {
-  const params = new URLSearchParams();
-  if (options?.page) params.set('page', String(options.page));
-  if (options?.pageSize) params.set('page_size', String(options.pageSize));
-  if (options?.pageToken) params.set('page_token', options.pageToken);
-  if (options?.organizationId) {
-    params.set('organization_id', options.organizationId);
-  }
-  const query = params.toString();
-
   return apiFetchJson(
-    `${baseUrl}/admin${query ? `?${query}` : ''}`,
+    withQuery(`${baseUrl}/admin`, {
+      page: options?.page,
+      page_size: options?.pageSize,
+      organization_id: options?.organizationId,
+      sort_by: options?.sortBy,
+      sort_order: options?.sortOrder,
+      search: options?.search,
+      state: options?.state,
+      signup_source: options?.signupSource,
+      joined_within_days: options?.joinedWithinDays,
+      segment: options?.segment,
+    }),
     { method: 'GET' },
-    {
-      ...context,
-      responseSchema: adminUserListResponseSchema,
-      schemaName: 'AdminUserListResponse',
-    },
+    { ctx: context, schema: adminUserListResponseSchema },
   );
 }
 
-/**
- * Fetch the current user's profile.
- */
 export async function getProfile(
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<ProfileResponse> {
   return apiFetchJson(
     `${baseUrl}/me/profile`,
-    {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    },
-    {
-      ...context,
-      responseSchema: profileResponseSchema,
-      schemaName: 'ProfileResponse',
-    },
+    { method: 'GET' },
+    { ctx: context, schema: profileResponseSchema },
   );
 }
 
-/**
- * Update the current user's first and last name.
- */
 export async function updateProfile(
   payload: UpdateProfileRequest,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<ProfileResponse> {
   return apiFetchJson(
     `${baseUrl}/me/profile`,
+    { method: 'PATCH' },
     {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    },
-    {
-      ...context,
-      responseSchema: profileResponseSchema,
-      schemaName: 'ProfileResponse',
+      ctx: context,
+      body: payload,
+      requestSchema: updateProfileRequestSchema,
+      schema: profileResponseSchema,
     },
   );
 }
@@ -99,57 +87,46 @@ export async function updateProfile(
  * suggest setting one up now.
  */
 export async function getMfaStatus(
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<MfaStatusResponse> {
   return apiFetchJson(
     `${baseUrl}/me/mfa`,
     { method: 'GET' },
-    {
-      ...context,
-      responseSchema: mfaStatusResponseSchema,
-      schemaName: 'MfaStatusResponse',
-    },
+    { ctx: context, schema: mfaStatusResponseSchema },
   );
 }
 
 /**
  * Hide the two-factor setup suggestion for a while.
  */
-export async function dismissMfaPrompt(
-  context?: RequestContext,
-): Promise<void> {
-  const response = await apiFetch(
+export async function dismissMfaPrompt(context?: ApiContext): Promise<void> {
+  await apiFetch(
     `${baseUrl}/me/mfa/prompt-dismissal`,
     { method: 'POST' },
-    context,
+    { ctx: context },
   );
-  if (!response.ok) {
-    const error = new Error(
-      `Dismiss MFA prompt failed: HTTP ${response.status}`,
-    ) as Error & { status?: number };
-    error.status = response.status;
-    throw error;
-  }
 }
 
-/**
- * The language the app should use for the current user: their own choice,
- * else the organization's default, else null (the client decides).
- */
-export async function getEffectiveLocale(
-  organizationId: string | undefined,
-  context?: RequestContext,
-): Promise<EffectiveLocaleResponse> {
-  const query = organizationId
-    ? `?organizationId=${encodeURIComponent(organizationId)}`
-    : '';
-  return apiFetchJson(
-    `${baseUrl}/me/locale${query}`,
+/** The AI tools (MCP clients) the current member has connected. */
+export async function getConnectedApps(
+  context?: ApiContext,
+): Promise<ConnectedApp[]> {
+  const body = await apiFetchJson<{ apps: ConnectedApp[] }>(
+    `${baseUrl}/me/connected-apps`,
     { method: 'GET' },
-    {
-      ...context,
-      responseSchema: effectiveLocaleResponseSchema,
-      schemaName: 'EffectiveLocaleResponse',
-    },
+    { ctx: context, schema: connectedAppListSchema },
+  );
+  return body.apps;
+}
+
+/** Disconnect an AI tool: its refresh tokens stop working at once. */
+export async function disconnectConnectedApp(
+  clientId: string,
+  context?: ApiContext,
+): Promise<void> {
+  await apiFetch(
+    withQuery(`${baseUrl}/me/connected-apps`, { client_id: clientId }),
+    { method: 'DELETE' },
+    { ctx: context },
   );
 }

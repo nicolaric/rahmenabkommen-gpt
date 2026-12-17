@@ -1,4 +1,4 @@
-import { cn } from '@eos/utils';
+import { cn } from '@yeos/utils';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { DayPicker, type DayPickerProps } from 'react-day-picker';
 

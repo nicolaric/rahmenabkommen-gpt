@@ -1,65 +1,49 @@
 import {
-  apiFetch,
   apiFetchJson,
-  RequestContext,
-  validateRequestSchema,
-} from '@eos/data-access/shared';
+  withQuery,
+  type ApiContext,
+} from '@yeos/data-access/shared';
 import type {
   ApiKeyCreateRequest,
   ApiKeyCreateResponse,
   ApiKeyListResponse,
   ApiKey,
+  OrganizationApiKeyListResponse,
 } from './api-keys.schemas';
 import {
   apiKeyCreateRequestSchema,
   apiKeyCreateResponseSchema,
   apiKeyListResponseSchema,
   apiKeySchema,
+  organizationApiKeyListResponseSchema,
 } from './api-keys.schemas';
 
 const baseUrl = `${import.meta.env.VITE_API_URL}/api-keys`;
 
 export async function listApiKeys(
   organizationId: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<ApiKeyListResponse> {
   return apiFetchJson(
-    `${baseUrl}?organizationId=${organizationId}`,
-    {
-      method: 'GET',
-    },
-    {
-      ...context,
-      responseSchema: apiKeyListResponseSchema,
-      schemaName: 'ApiKeyListResponse',
-    },
+    withQuery(baseUrl, { organizationId }),
+    { method: 'GET' },
+    { ctx: context, schema: apiKeyListResponseSchema },
   );
 }
 
 export async function createApiKey(
   organizationId: string,
   payload: ApiKeyCreateRequest,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<ApiKeyCreateResponse> {
-  validateRequestSchema(apiKeyCreateRequestSchema, payload, {
-    url: baseUrl,
-    schemaName: 'ApiKeyCreateRequest',
-  });
   return apiFetchJson(
-    `${baseUrl}?organizationId=${organizationId}`,
+    withQuery(baseUrl, { organizationId }),
+    { method: 'POST' },
     {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    },
-    {
-      ...context,
+      ctx: context,
+      body: payload,
       requestSchema: apiKeyCreateRequestSchema,
-      responseSchema: apiKeyCreateResponseSchema,
-      schemaName: 'ApiKeyCreateResponse',
-      requestBody: payload,
+      schema: apiKeyCreateResponseSchema,
     },
   );
 }
@@ -67,17 +51,36 @@ export async function createApiKey(
 export async function revokeApiKey(
   organizationId: string,
   apiKeyId: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<ApiKey> {
   return apiFetchJson(
-    `${baseUrl}/${apiKeyId}?organizationId=${organizationId}`,
-    {
-      method: 'DELETE',
-    },
-    {
-      ...context,
-      responseSchema: apiKeySchema,
-      schemaName: 'ApiKeyResponse',
-    },
+    withQuery(`${baseUrl}/${apiKeyId}`, { organizationId }),
+    { method: 'DELETE' },
+    { ctx: context, schema: apiKeySchema },
+  );
+}
+
+/** Every API key of the organization with its owner. Organization admins only. */
+export async function listOrganizationApiKeys(
+  organizationId: string,
+  context?: ApiContext,
+): Promise<OrganizationApiKeyListResponse> {
+  return apiFetchJson(
+    withQuery(`${baseUrl}/organization`, { organizationId }),
+    { method: 'GET' },
+    { ctx: context, schema: organizationApiKeyListResponseSchema },
+  );
+}
+
+/** Revokes any member's key. Organization admins only. */
+export async function revokeOrganizationApiKey(
+  organizationId: string,
+  apiKeyId: string,
+  context?: ApiContext,
+): Promise<ApiKey> {
+  return apiFetchJson(
+    withQuery(`${baseUrl}/organization/${apiKeyId}`, { organizationId }),
+    { method: 'DELETE' },
+    { ctx: context, schema: apiKeySchema },
   );
 }

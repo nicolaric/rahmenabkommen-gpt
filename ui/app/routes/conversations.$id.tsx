@@ -1,10 +1,10 @@
-import { ConversationComponent } from '@eos/app-ui/shared/client';
+import { ConversationComponent } from '@yeos/shared/chat-kit';
 import {
   Button,
   MessageScroller,
   MessageScrollerProvider,
   MessageScrollerViewport,
-} from '@eos/shared/ui';
+} from '@yeos/shared/ui';
 import { MessageCircle } from 'lucide-react';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -56,10 +56,9 @@ export default function SharedConversation() {
                   <ConversationComponent
                     messages={messages}
                     hideWorkingStatus
-                    activeTeamId={ORGANIZATION_ID}
+                    organizationId={ORGANIZATION_ID}
                     isSending={false}
                     traceEventsByMessageId={{}}
-                    disableEdit
                   />
                 </div>
               </MessageScrollerViewport>

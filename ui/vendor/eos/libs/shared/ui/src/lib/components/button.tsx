@@ -1,5 +1,5 @@
 import { Button as ButtonPrimitive } from '@base-ui/react/button';
-import { cn } from '@eos/utils';
+import { cn } from '@yeos/utils';
 import { cva, type VariantProps } from 'class-variance-authority';
 import * as React from 'react';
 
@@ -50,22 +50,34 @@ function Button({
     variant = 'default',
     size = 'default',
     asChild = false,
-    render,
     children,
     ...props
 }: ButtonProps) {
+    const classes = cn(buttonVariants({ variant, size, className }));
     const child = asChild ? React.Children.only(children) : undefined;
+
+    // `asChild` wraps a link: it keeps its link semantics and only takes the
+    // button look, since Base UI's button would add button semantics to it.
+    if (React.isValidElement<{ className?: string }>(child)) {
+        return React.cloneElement(child, {
+            'data-slot': 'button',
+            'data-variant': variant,
+            'data-size': size,
+            ...props,
+            ...child.props,
+            className: cn(classes, child.props.className),
+        } as React.HTMLAttributes<HTMLElement>);
+    }
 
     return (
         <ButtonPrimitive
             data-slot="button"
             data-variant={variant}
             data-size={size}
-            render={asChild && React.isValidElement(child) ? child : render}
-            className={cn(buttonVariants({ variant, size, className }))}
+            className={classes}
             {...props}
         >
-            {asChild ? undefined : children}
+            {children}
         </ButtonPrimitive>
     );
 }

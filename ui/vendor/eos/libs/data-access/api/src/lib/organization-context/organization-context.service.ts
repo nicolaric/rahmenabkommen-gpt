@@ -1,8 +1,8 @@
 import {
   apiFetchJson,
-  RequestContext,
-  validateRequestSchema,
-} from '@eos/data-access/shared';
+  withQuery,
+  type ApiContext,
+} from '@yeos/data-access/shared';
 import {
   organizationContextCreateRequestSchema,
   organizationContextEntrySchema,
@@ -18,76 +18,61 @@ import {
 const baseUrl = `${import.meta.env.VITE_API_URL}/organization-context`;
 
 export const organizationContextQueryKeys = {
-  all: (organizationId: string) => ['organization-context', organizationId] as const,
-  list: (
-    organizationId: string,
-    options?: OrganizationContextListOptions,
-  ) => [...organizationContextQueryKeys.all(organizationId), 'list', options ?? {}] as const,
+  all: (organizationId: string) =>
+    ['organization-context', organizationId] as const,
+  list: (organizationId: string, options?: OrganizationContextListOptions) =>
+    [
+      ...organizationContextQueryKeys.all(organizationId),
+      'list',
+      options ?? {},
+    ] as const,
   detail: (organizationId: string, entryId: string) =>
-    [...organizationContextQueryKeys.all(organizationId), 'detail', entryId] as const,
+    [
+      ...organizationContextQueryKeys.all(organizationId),
+      'detail',
+      entryId,
+    ] as const,
 };
 
 function buildListUrl(
   organizationId: string,
   options?: OrganizationContextListOptions,
 ): string {
-  const params = new URLSearchParams({ organizationId });
-  if (options?.workspaceId) params.set('workspace_id', options.workspaceId);
-  if (options?.kind) params.set('kind', options.kind);
-  if (options?.status) params.set('status', options.status);
-  if (options?.search) params.set('search', options.search);
-  return `${baseUrl}?${params.toString()}`;
+  return withQuery(baseUrl, {
+    organizationId,
+    workspace_id: options?.workspaceId || undefined,
+    kind: options?.kind || undefined,
+    status: options?.status || undefined,
+    search: options?.search || undefined,
+  });
 }
 
 export async function listOrganizationContext(
   organizationId: string,
   options?: OrganizationContextListOptions,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<OrganizationContextListResponse> {
-  return apiFetchJson(buildListUrl(organizationId, options), { method: 'GET' }, {
-    ...context,
-    responseSchema: organizationContextListResponseSchema,
-    schemaName: 'OrganizationContextListResponse',
-  });
-}
-
-export async function getOrganizationContextEntry(
-  organizationId: string,
-  entryId: string,
-  context?: RequestContext,
-): Promise<OrganizationContextEntry> {
   return apiFetchJson(
-    `${baseUrl}/${entryId}?organizationId=${organizationId}`,
+    buildListUrl(organizationId, options),
     { method: 'GET' },
-    {
-      ...context,
-      responseSchema: organizationContextEntrySchema,
-      schemaName: 'OrganizationContextResponse',
-    },
+    { ctx: context, schema: organizationContextListResponseSchema },
   );
 }
 
 export async function createOrganizationContextEntry(
   organizationId: string,
   payload: OrganizationContextCreateRequest,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<OrganizationContextEntry> {
-  const url = `${baseUrl}?organizationId=${organizationId}`;
-  validateRequestSchema(organizationContextCreateRequestSchema, payload, {
-    url,
-    schemaName: 'OrganizationContextCreateRequest',
-  });
+  const url = withQuery(`${baseUrl}`, { organizationId });
   return apiFetchJson(
     url,
+    { method: 'POST' },
     {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    },
-    {
-      ...context,
-      responseSchema: organizationContextEntrySchema,
-      schemaName: 'OrganizationContextResponse',
+      ctx: context,
+      body: payload,
+      requestSchema: organizationContextCreateRequestSchema,
+      schema: organizationContextEntrySchema,
     },
   );
 }
@@ -96,24 +81,17 @@ export async function updateOrganizationContextEntry(
   organizationId: string,
   entryId: string,
   payload: OrganizationContextUpdateRequest,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<OrganizationContextEntry> {
-  const url = `${baseUrl}/${entryId}?organizationId=${organizationId}`;
-  validateRequestSchema(organizationContextUpdateRequestSchema, payload, {
-    url,
-    schemaName: 'OrganizationContextUpdateRequest',
-  });
+  const url = withQuery(`${baseUrl}/${entryId}`, { organizationId });
   return apiFetchJson(
     url,
+    { method: 'PATCH' },
     {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    },
-    {
-      ...context,
-      responseSchema: organizationContextEntrySchema,
-      schemaName: 'OrganizationContextResponse',
+      ctx: context,
+      body: payload,
+      requestSchema: organizationContextUpdateRequestSchema,
+      schema: organizationContextEntrySchema,
     },
   );
 }
@@ -121,23 +99,19 @@ export async function updateOrganizationContextEntry(
 export async function archiveOrganizationContextEntry(
   organizationId: string,
   entryId: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<OrganizationContextEntry> {
   return apiFetchJson(
-    `${baseUrl}/${entryId}/archive?organizationId=${organizationId}`,
+    withQuery(`${baseUrl}/${entryId}/archive`, { organizationId }),
     { method: 'POST' },
-    {
-      ...context,
-      responseSchema: organizationContextEntrySchema,
-      schemaName: 'OrganizationContextResponse',
-    },
+    { ctx: context, schema: organizationContextEntrySchema },
   );
 }
 
 export async function restoreOrganizationContextEntry(
   organizationId: string,
   entryId: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<OrganizationContextEntry> {
   return updateOrganizationContextEntry(
     organizationId,
@@ -145,8 +119,4 @@ export async function restoreOrganizationContextEntry(
     { status: 'active' },
     context,
   );
-}
-
-export function invalidateOrganizationContextKeys(organizationId: string) {
-  return [organizationContextQueryKeys.all(organizationId)];
 }

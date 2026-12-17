@@ -69,8 +69,13 @@ export const workspaceMemberSchema = z.object({
   joined_at: z.string().nullable().optional(),
   invited_by: z.string().nullable().optional(),
   invited_at: z.string().nullable().optional(),
-  // Only reported to organization owners.
-  mfa_enabled: z.boolean().nullable().optional(),
+  // How the member signs in, strongest first: a second factor, a passkey
+  // instead of the password (no second factor), or the password alone.
+  // Only reported to those who manage members.
+  sign_in_security: z
+    .enum(['two_factor', 'passkey', 'password'])
+    .nullable()
+    .optional(),
 });
 
 export type WorkspaceMember = z.infer<typeof workspaceMemberSchema>;
@@ -134,3 +139,17 @@ export const removeWorkspaceMemberResponseSchema = z.object({
 export type RemoveWorkspaceMemberResponse = z.infer<
   typeof removeWorkspaceMemberResponseSchema
 >;
+
+/** The default workspace watcher: yeos watches new and changed documents. */
+export const workspaceWatcherSchema = z.object({
+  available: z.boolean(),
+  unavailable_reason: z.enum(['brain']).nullable(),
+  enabled: z.boolean(),
+  owner_identity_id: z.string().nullable(),
+  task_conversation_id: z.string().nullable(),
+});
+export type WorkspaceWatcher = z.infer<typeof workspaceWatcherSchema>;
+
+export const updateWorkspaceWatcherRequestSchema = z.object({
+  enabled: z.boolean(),
+});

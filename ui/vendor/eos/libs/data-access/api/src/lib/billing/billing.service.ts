@@ -1,4 +1,4 @@
-import { apiFetchJson } from '@eos/data-access/shared';
+import { apiFetchJson, withQuery } from '@yeos/data-access/shared';
 import {
   billingSessionResponseSchema,
   billingSubscriptionChangeResponseSchema,
@@ -12,14 +12,13 @@ export async function createCheckoutSession(
   priceId: string,
   organizationId: string,
 ): Promise<BillingSessionResponse> {
-  const query = `price_id=${encodeURIComponent(priceId)}&organizationId=${organizationId}`;
   return apiFetchJson(
-    `${baseUrl}/create-checkout-session?${query}`,
+    withQuery(`${baseUrl}/create-checkout-session`, {
+      price_id: priceId,
+      organizationId,
+    }),
     { method: 'POST' },
-    {
-      responseSchema: billingSessionResponseSchema,
-      schemaName: 'BillingSessionResponse',
-    },
+    { schema: billingSessionResponseSchema },
   );
 }
 
@@ -27,12 +26,9 @@ export async function createPortalSession(
   organizationId: string,
 ): Promise<BillingSessionResponse> {
   return apiFetchJson(
-    `${baseUrl}/create-portal-session?organizationId=${organizationId}`,
+    withQuery(`${baseUrl}/create-portal-session`, { organizationId }),
     { method: 'POST' },
-    {
-      responseSchema: billingSessionResponseSchema,
-      schemaName: 'BillingSessionResponse',
-    },
+    { schema: billingSessionResponseSchema },
   );
 }
 
@@ -40,12 +36,9 @@ export async function cancelSubscriptionAtPeriodEnd(
   organizationId: string,
 ): Promise<BillingSubscriptionChangeResponse> {
   return apiFetchJson(
-    `${baseUrl}/cancel-subscription?organizationId=${organizationId}`,
+    withQuery(`${baseUrl}/cancel-subscription`, { organizationId }),
     { method: 'POST' },
-    {
-      responseSchema: billingSubscriptionChangeResponseSchema,
-      schemaName: 'BillingSubscriptionChangeResponse',
-    },
+    { schema: billingSubscriptionChangeResponseSchema },
   );
 }
 
@@ -53,13 +46,12 @@ export async function scheduleSubscriptionDowngrade(
   priceId: string,
   organizationId: string,
 ): Promise<BillingSubscriptionChangeResponse> {
-  const query = `price_id=${encodeURIComponent(priceId)}&organizationId=${organizationId}`;
   return apiFetchJson(
-    `${baseUrl}/schedule-downgrade?${query}`,
+    withQuery(`${baseUrl}/schedule-downgrade`, {
+      price_id: priceId,
+      organizationId,
+    }),
     { method: 'POST' },
-    {
-      responseSchema: billingSubscriptionChangeResponseSchema,
-      schemaName: 'BillingSubscriptionChangeResponse',
-    },
+    { schema: billingSubscriptionChangeResponseSchema },
   );
 }

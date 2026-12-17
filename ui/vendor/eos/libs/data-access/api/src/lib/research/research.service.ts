@@ -1,13 +1,12 @@
 import {
   apiFetchJson,
-  type RequestContext,
-  validateRequestSchema,
-} from '@eos/data-access/shared';
+  type ApiContext,
+  withQuery,
+} from '@yeos/data-access/shared';
 import {
   researchPackCreateRequestSchema,
   researchPackListSchema,
   researchPackSchema,
-  researchPackUpdateRequestSchema,
   researchRunListSchema,
   researchRunSchema,
   researchSuggestionRequestSchema,
@@ -15,7 +14,6 @@ import {
   type ResearchPack,
   type ResearchPackCreateRequest,
   type ResearchPackList,
-  type ResearchPackUpdateRequest,
   type ResearchRun,
   type ResearchSuggestion,
   type ResearchSuggestionRequest,
@@ -23,26 +21,25 @@ import {
 
 const baseUrl = `${import.meta.env.VITE_API_URL}/research`;
 
+export const researchPacksQueryKey = (organizationId: string) =>
+  ['research-packs', organizationId] as const;
+
+export const researchPackQueryKey = (organizationId: string, packId: string) =>
+  ['research-packs', organizationId, packId] as const;
+
 export async function createResearchPack(
   organizationId: string,
   payload: ResearchPackCreateRequest,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<ResearchPack> {
-  validateRequestSchema(researchPackCreateRequestSchema, payload, {
-    url: `${baseUrl}/packs?organizationId=${organizationId}`,
-    schemaName: 'ResearchPackCreateRequest',
-  });
   return apiFetchJson(
-    `${baseUrl}/packs?organizationId=${organizationId}`,
+    withQuery(`${baseUrl}/packs`, { organizationId }),
+    { method: 'POST' },
     {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    },
-    {
-      ...context,
-      responseSchema: researchPackSchema,
-      schemaName: 'ResearchPackResponse',
+      ctx: context,
+      body: payload,
+      requestSchema: researchPackCreateRequestSchema,
+      schema: researchPackSchema,
     },
   );
 }
@@ -50,17 +47,17 @@ export async function createResearchPack(
 export async function listResearchPacks(
   organizationId: string,
   workspaceId?: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<ResearchPackList> {
-  const params = new URLSearchParams({ organizationId });
-  if (workspaceId) params.set('workspace_id', workspaceId);
   return apiFetchJson(
-    `${baseUrl}/packs?${params.toString()}`,
+    withQuery(`${baseUrl}/packs`, {
+      organizationId,
+      workspace_id: workspaceId || undefined,
+    }),
     { method: 'GET' },
     {
-      ...context,
-      responseSchema: researchPackListSchema,
-      schemaName: 'ResearchPackListResponse',
+      ctx: context,
+      schema: researchPackListSchema,
     },
   );
 }
@@ -68,40 +65,14 @@ export async function listResearchPacks(
 export async function getResearchPack(
   organizationId: string,
   packId: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<ResearchPack> {
   return apiFetchJson(
-    `${baseUrl}/packs/${packId}?organizationId=${organizationId}`,
+    withQuery(`${baseUrl}/packs/${packId}`, { organizationId }),
     { method: 'GET' },
     {
-      ...context,
-      responseSchema: researchPackSchema,
-      schemaName: 'ResearchPackResponse',
-    },
-  );
-}
-
-export async function updateResearchPack(
-  organizationId: string,
-  packId: string,
-  payload: ResearchPackUpdateRequest,
-  context?: RequestContext,
-): Promise<ResearchPack> {
-  validateRequestSchema(researchPackUpdateRequestSchema, payload, {
-    url: `${baseUrl}/packs/${packId}?organizationId=${organizationId}`,
-    schemaName: 'ResearchPackUpdateRequest',
-  });
-  return apiFetchJson(
-    `${baseUrl}/packs/${packId}?organizationId=${organizationId}`,
-    {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    },
-    {
-      ...context,
-      responseSchema: researchPackSchema,
-      schemaName: 'ResearchPackResponse',
+      ctx: context,
+      schema: researchPackSchema,
     },
   );
 }
@@ -109,50 +80,33 @@ export async function updateResearchPack(
 export async function listResearchRuns(
   organizationId: string,
   packId: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<ResearchRun[]> {
   const response = await apiFetchJson<{ data: ResearchRun[]; count: number }>(
-    `${baseUrl}/packs/${packId}/runs?organizationId=${organizationId}`,
+    withQuery(`${baseUrl}/packs/${packId}/runs`, { organizationId }),
     { method: 'GET' },
     {
-      ...context,
-      responseSchema: researchRunListSchema,
-      schemaName: 'ResearchRunListResponse',
+      ctx: context,
+      schema: researchRunListSchema,
     },
   );
   return response.data;
-}
-
-export async function getResearchRun(
-  organizationId: string,
-  packId: string,
-  runId: string,
-  context?: RequestContext,
-): Promise<ResearchRun> {
-  return apiFetchJson(
-    `${baseUrl}/packs/${packId}/runs/${runId}?organizationId=${organizationId}`,
-    { method: 'GET' },
-    {
-      ...context,
-      responseSchema: researchRunSchema,
-      schemaName: 'ResearchRunDetailResponse',
-    },
-  );
 }
 
 export async function retryResearchRun(
   organizationId: string,
   packId: string,
   runId: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<ResearchRun> {
   return apiFetchJson(
-    `${baseUrl}/packs/${packId}/runs/${runId}/retry?organizationId=${organizationId}`,
+    withQuery(`${baseUrl}/packs/${packId}/runs/${runId}/retry`, {
+      organizationId,
+    }),
     { method: 'POST' },
     {
-      ...context,
-      responseSchema: researchRunSchema,
-      schemaName: 'ResearchRunDetailResponse',
+      ctx: context,
+      schema: researchRunSchema,
     },
   );
 }
@@ -160,23 +114,16 @@ export async function retryResearchRun(
 export async function suggestResearch(
   organizationId: string,
   payload: ResearchSuggestionRequest,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<ResearchSuggestion> {
-  validateRequestSchema(researchSuggestionRequestSchema, payload, {
-    url: `${baseUrl}/suggestions?organizationId=${organizationId}`,
-    schemaName: 'ResearchSuggestionRequest',
-  });
   return apiFetchJson(
-    `${baseUrl}/suggestions?organizationId=${organizationId}`,
+    withQuery(`${baseUrl}/suggestions`, { organizationId }),
+    { method: 'POST' },
     {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    },
-    {
-      ...context,
-      responseSchema: researchSuggestionSchema,
-      schemaName: 'ResearchSuggestionResponse',
+      ctx: context,
+      body: payload,
+      requestSchema: researchSuggestionRequestSchema,
+      schema: researchSuggestionSchema,
     },
   );
 }
