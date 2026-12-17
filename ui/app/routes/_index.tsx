@@ -123,17 +123,23 @@ export default function Index() {
         placeholder={t('askYourQuestion')}
       />
       {TREATY_TAG && (
-        <label
-          className="text-muted-foreground mt-2 flex w-fit cursor-pointer items-center gap-2 text-sm"
-          title={t('includeEuLawHint')}
-        >
-          <Switch
-            size="sm"
-            checked={includeEuLaw}
-            onCheckedChange={handleIncludeEuLawChange}
-          />
-          {t('includeEuLaw')}
-        </label>
+        <div className="mt-3 flex justify-center">
+          <label
+            className={`flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors ${
+              includeEuLaw
+                ? 'border-primary/40 bg-primary/5 text-foreground'
+                : 'border-border text-muted-foreground hover:text-foreground'
+            }`}
+            title={t('includeEuLawHint')}
+          >
+            <Switch
+              size="sm"
+              checked={includeEuLaw}
+              onCheckedChange={handleIncludeEuLawChange}
+            />
+            {t('includeEuLaw')}
+          </label>
+        </div>
       )}
     </div>
   );
