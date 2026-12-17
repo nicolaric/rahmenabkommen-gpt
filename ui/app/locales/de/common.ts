@@ -5,6 +5,7 @@ export default {
   disclaimer: 'KI kann Fehler machen, bitte überprüfe die Antworten.',
   askYourQuestion: 'Stelle deine Frage zum Paket Schweiz-EU...',
   includeEuLaw: 'EU-Recht einbeziehen',
+  euLaw: 'EU-Recht',
   includeEuLawHint:
     'Durchsucht zusätzlich die EU-Rechtsakte, die die Schweiz mit dem Paket übernimmt, in der Fassung gemäss den Verträgen.',
   poweredBy: 'Bereitgestellt von',

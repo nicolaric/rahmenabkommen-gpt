@@ -14,9 +14,8 @@ import {
   MessageScrollerButton,
   MessageScrollerProvider,
   MessageScrollerViewport,
-  Switch,
 } from '@yeos/shared/ui';
-import { LoaderCircle, Share2 } from 'lucide-react';
+import { Check, LoaderCircle, Scale, Share2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useFetcher } from 'react-router';
@@ -121,26 +120,31 @@ export default function Index() {
       <ConversationInput
         {...session.input}
         placeholder={t('askYourQuestion')}
+        controls={
+          TREATY_TAG && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={includeEuLaw}
+              aria-label={t('includeEuLaw')}
+              title={t('includeEuLawHint')}
+              onClick={() => handleIncludeEuLawChange(!includeEuLaw)}
+              className={`flex h-9 items-center gap-1.5 rounded-full px-3 text-sm whitespace-nowrap transition-colors ${
+                includeEuLaw
+                  ? 'bg-primary/10 text-primary hover:bg-primary/15'
+                  : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+              }`}
+            >
+              {includeEuLaw ? (
+                <Check className="size-4" />
+              ) : (
+                <Scale className="size-4" />
+              )}
+              {t('euLaw')}
+            </button>
+          )
+        }
       />
-      {TREATY_TAG && (
-        <div className="mt-3 flex justify-center">
-          <label
-            className={`flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors ${
-              includeEuLaw
-                ? 'border-primary/40 bg-primary/5 text-foreground'
-                : 'border-border text-muted-foreground hover:text-foreground'
-            }`}
-            title={t('includeEuLawHint')}
-          >
-            <Switch
-              size="sm"
-              checked={includeEuLaw}
-              onCheckedChange={handleIncludeEuLawChange}
-            />
-            {t('includeEuLaw')}
-          </label>
-        </div>
-      )}
     </div>
   );
 
