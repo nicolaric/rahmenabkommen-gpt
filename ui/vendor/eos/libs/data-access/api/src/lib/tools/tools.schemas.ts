@@ -1,17 +1,17 @@
 import { z } from 'zod';
 
-export const webfetchConfigSchema = z.object({
+export const webConfigSchema = z.object({
   blocklist: z.array(z.string()),
   max_pages: z.number().min(1).max(10),
   timeout: z.number().min(1).max(120),
 });
 
-export type WebfetchConfig = z.infer<typeof webfetchConfigSchema>;
+export type WebConfig = z.infer<typeof webConfigSchema>;
 
 export const toolConfigSchema = z.object({
   name: z.string(),
   enabled: z.boolean(),
-  config: webfetchConfigSchema.nullable().optional(),
+  config: webConfigSchema.nullable().optional(),
 });
 
 export type ToolConfig = z.infer<typeof toolConfigSchema>;
@@ -22,18 +22,18 @@ export const toolsConfigResponseSchema = z.object({
 
 export type ToolsConfigResponse = z.infer<typeof toolsConfigResponseSchema>;
 
-export const webfetchConfigUpdateSchema = z.object({
+export const webConfigUpdateSchema = z.object({
   blocklist: z.array(z.string()).optional(),
   max_pages: z.number().min(1).max(10).optional(),
   timeout: z.number().min(1).max(120).optional(),
 });
 
-export type WebfetchConfigUpdate = z.infer<typeof webfetchConfigUpdateSchema>;
+export type WebConfigUpdate = z.infer<typeof webConfigUpdateSchema>;
 
 export const toolConfigUpdateSchema = z.object({
   name: z.string(),
   enabled: z.boolean().optional(),
-  config: webfetchConfigUpdateSchema.optional(),
+  config: webConfigUpdateSchema.optional(),
 });
 
 export type ToolConfigUpdate = z.infer<typeof toolConfigUpdateSchema>;

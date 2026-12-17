@@ -1,11 +1,12 @@
 import {
   apiFetch,
   apiFetchJson,
-  RequestContext,
-  validateRequestSchema,
-} from '@eos/data-access/shared';
+  withQuery,
+  type ApiContext,
+} from '@yeos/data-access/shared';
 import type {
   AgentListResponse,
+  AvailableAgentListResponse,
   AgentResponse,
   AgentCreateRequest,
   AgentUpdateRequest,
@@ -14,9 +15,13 @@ import type {
   AgentSystemPromptImproveResponse,
   AgentSystemPromptPreviewRequest,
   AgentSystemPromptPreviewResponse,
+  AgentDuplicateRequest,
+  AgentExportDocument,
+  AgentImportResponse,
 } from './agents.schemas';
 import {
   agentListResponseSchema,
+  availableAgentListResponseSchema,
   agentResponseSchema,
   agentCreateRequestSchema,
   agentUpdateRequestSchema,
@@ -25,69 +30,64 @@ import {
   agentSystemPromptImproveResponseSchema,
   agentSystemPromptPreviewRequestSchema,
   agentSystemPromptPreviewResponseSchema,
+  agentDuplicateRequestSchema,
+  agentExportDocumentSchema,
+  agentImportResponseSchema,
 } from './agents.schemas';
 
 const baseUrl = `${import.meta.env.VITE_API_URL}/agents`;
 
 export async function listAgents(
   organizationId: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<AgentListResponse> {
   return apiFetchJson(
-    `${baseUrl}?organizationId=${organizationId}`,
-    {
-      method: 'GET',
-    },
-    {
-      ...context,
-      responseSchema: agentListResponseSchema,
-      schemaName: 'AgentListResponse',
-    },
+    withQuery(baseUrl, { organizationId }),
+    { method: 'GET' },
+    { ctx: context, schema: agentListResponseSchema },
+  );
+}
+
+/**
+ * The agents the caller can address in a chat. Unlike `listAgents`, this also
+ * works for guests and carries no agent configuration.
+ */
+export async function listAvailableAgents(
+  organizationId: string,
+  context?: ApiContext,
+): Promise<AvailableAgentListResponse> {
+  return apiFetchJson(
+    withQuery(`${baseUrl}/available`, { organizationId }),
+    { method: 'GET' },
+    { ctx: context, schema: availableAgentListResponseSchema },
   );
 }
 
 export async function getAgent(
   organizationId: string,
   agentId: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<AgentResponse> {
   return apiFetchJson(
-    `${baseUrl}/${agentId}?organizationId=${organizationId}`,
-    {
-      method: 'GET',
-    },
-    {
-      ...context,
-      responseSchema: agentResponseSchema,
-      schemaName: 'AgentResponse',
-    },
+    withQuery(`${baseUrl}/${agentId}`, { organizationId }),
+    { method: 'GET' },
+    { ctx: context, schema: agentResponseSchema },
   );
 }
 
 export async function createAgent(
   organizationId: string,
   payload: AgentCreateRequest,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<AgentResponse> {
-  validateRequestSchema(agentCreateRequestSchema, payload, {
-    url: baseUrl,
-    schemaName: 'AgentCreateRequest',
-  });
   return apiFetchJson(
-    `${baseUrl}?organizationId=${organizationId}`,
+    withQuery(baseUrl, { organizationId }),
+    { method: 'POST' },
     {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    },
-    {
-      ...context,
+      ctx: context,
+      body: payload,
       requestSchema: agentCreateRequestSchema,
-      responseSchema: agentResponseSchema,
-      schemaName: 'AgentCreateResponse',
-      requestBody: payload,
+      schema: agentResponseSchema,
     },
   );
 }
@@ -96,27 +96,16 @@ export async function updateAgent(
   organizationId: string,
   agentId: string,
   payload: AgentUpdateRequest,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<AgentResponse> {
-  validateRequestSchema(agentUpdateRequestSchema, payload, {
-    url: `${baseUrl}/${agentId}`,
-    schemaName: 'AgentUpdateRequest',
-  });
   return apiFetchJson(
-    `${baseUrl}/${agentId}?organizationId=${organizationId}`,
+    withQuery(`${baseUrl}/${agentId}`, { organizationId }),
+    { method: 'PATCH' },
     {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    },
-    {
-      ...context,
+      ctx: context,
+      body: payload,
       requestSchema: agentUpdateRequestSchema,
-      responseSchema: agentResponseSchema,
-      schemaName: 'AgentUpdateResponse',
-      requestBody: payload,
+      schema: agentResponseSchema,
     },
   );
 }
@@ -124,45 +113,80 @@ export async function updateAgent(
 export async function deleteAgent(
   organizationId: string,
   agentId: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<AgentDeleteResponse> {
   return apiFetchJson(
-    `${baseUrl}/${agentId}?organizationId=${organizationId}`,
+    withQuery(`${baseUrl}/${agentId}`, { organizationId }),
+    { method: 'DELETE' },
+    { ctx: context, schema: agentDeleteResponseSchema },
+  );
+}
+
+/** Copies an agent's configuration into a new, inactive agent. */
+export async function duplicateAgent(
+  organizationId: string,
+  agentId: string,
+  payload: AgentDuplicateRequest = {},
+  context?: ApiContext,
+): Promise<AgentResponse> {
+  return apiFetchJson(
+    withQuery(`${baseUrl}/${agentId}/duplicate`, { organizationId }),
+    { method: 'POST' },
     {
-      method: 'DELETE',
+      ctx: context,
+      body: payload,
+      requestSchema: agentDuplicateRequestSchema,
+      schema: agentResponseSchema,
     },
-    {
-      ...context,
-      responseSchema: agentDeleteResponseSchema,
-      schemaName: 'AgentDeleteResponse',
-    },
+  );
+}
+
+/** Fetches the portable `yeos.agent` export of an agent. */
+export async function exportAgent(
+  organizationId: string,
+  agentId: string,
+  context?: ApiContext,
+): Promise<AgentExportDocument> {
+  return apiFetchJson(
+    withQuery(`${baseUrl}/${agentId}/export`, { organizationId }),
+    { method: 'GET' },
+    { ctx: context, schema: agentExportDocumentSchema },
+  );
+}
+
+/**
+ * Imports an agent export. With `dryRun`, the API only maps tools and returns
+ * the warnings, without creating the agent.
+ */
+export async function importAgent(
+  organizationId: string,
+  document: unknown,
+  options: { dryRun?: boolean } = {},
+  context?: ApiContext,
+): Promise<AgentImportResponse> {
+  return apiFetchJson(
+    withQuery(`${baseUrl}/import`, {
+      organizationId,
+      dry_run: options.dryRun ? 'true' : undefined,
+    }),
+    { method: 'POST' },
+    { ctx: context, body: document, schema: agentImportResponseSchema },
   );
 }
 
 export async function improveAgentSystemPrompt(
   organizationId: string,
   payload: AgentSystemPromptImproveRequest,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<AgentSystemPromptImproveResponse> {
-  validateRequestSchema(agentSystemPromptImproveRequestSchema, payload, {
-    url: `${baseUrl}/system-prompt/improve`,
-    schemaName: 'AgentSystemPromptImproveRequest',
-  });
   return apiFetchJson(
-    `${baseUrl}/system-prompt/improve?organizationId=${organizationId}`,
+    withQuery(`${baseUrl}/system-prompt/improve`, { organizationId }),
+    { method: 'POST' },
     {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    },
-    {
-      ...context,
+      ctx: context,
+      body: payload,
       requestSchema: agentSystemPromptImproveRequestSchema,
-      responseSchema: agentSystemPromptImproveResponseSchema,
-      schemaName: 'AgentSystemPromptImproveResponse',
-      requestBody: payload,
+      schema: agentSystemPromptImproveResponseSchema,
     },
   );
 }
@@ -170,27 +194,16 @@ export async function improveAgentSystemPrompt(
 export async function previewAgentSystemPrompt(
   organizationId: string,
   payload: AgentSystemPromptPreviewRequest,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<AgentSystemPromptPreviewResponse> {
-  validateRequestSchema(agentSystemPromptPreviewRequestSchema, payload, {
-    url: `${baseUrl}/system-prompt/preview`,
-    schemaName: 'AgentSystemPromptPreviewRequest',
-  });
   return apiFetchJson(
-    `${baseUrl}/system-prompt/preview?organizationId=${organizationId}`,
+    withQuery(`${baseUrl}/system-prompt/preview`, { organizationId }),
+    { method: 'POST' },
     {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    },
-    {
-      ...context,
+      ctx: context,
+      body: payload,
       requestSchema: agentSystemPromptPreviewRequestSchema,
-      responseSchema: agentSystemPromptPreviewResponseSchema,
-      schemaName: 'AgentSystemPromptPreviewResponse',
-      requestBody: payload,
+      schema: agentSystemPromptPreviewResponseSchema,
     },
   );
 }
@@ -208,36 +221,16 @@ export async function* streamImprovedAgentSystemPrompt(
   payload: AgentSystemPromptImproveRequest,
   options?: { signal?: AbortSignal },
 ): AsyncGenerator<string, void, unknown> {
-  validateRequestSchema(agentSystemPromptImproveRequestSchema, payload, {
-    url: `${baseUrl}/system-prompt/improve/stream`,
-    schemaName: 'AgentSystemPromptImproveRequest',
-  });
   const response = await apiFetch(
-    `${baseUrl}/system-prompt/improve/stream?organizationId=${organizationId}`,
+    withQuery(`${baseUrl}/system-prompt/improve/stream`, { organizationId }),
     {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'text/event-stream',
-      },
-      body: JSON.stringify(payload),
+      headers: { Accept: 'text/event-stream' },
       signal: options?.signal,
     },
+    { body: payload, requestSchema: agentSystemPromptImproveRequestSchema },
   );
 
-  if (!response.ok) {
-    let detail: unknown;
-    try {
-      detail = ((await response.json()) as { detail?: unknown }).detail;
-    } catch {
-      // ignore parse errors
-    }
-    throw new Error(
-      typeof detail === 'string' && detail.trim()
-        ? detail
-        : `System prompt improvement failed (${response.status})`,
-    );
-  }
   if (!response.body) {
     throw new Error('Response body is empty');
   }

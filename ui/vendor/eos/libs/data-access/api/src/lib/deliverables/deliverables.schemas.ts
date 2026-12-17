@@ -138,15 +138,6 @@ export type ProjectDeliverableRevision = z.infer<
   typeof projectDeliverableRevisionSchema
 >;
 
-export const projectDeliverableListSchema = z.object({
-  data: z.array(projectDeliverableSchema),
-  count: z.number().int().nonnegative(),
-});
-
-export type ProjectDeliverableList = z.infer<
-  typeof projectDeliverableListSchema
->;
-
 export const projectDeliverableCreateRequestSchema = z.object({
   initiative_id: z.string().uuid(),
   research_pack_ids: z.array(z.string().uuid()).min(1),
@@ -272,3 +263,18 @@ export const deliverableOutcomeScorecardSchema = z.object({
 export type DeliverableOutcomeScorecard = z.infer<
   typeof deliverableOutcomeScorecardSchema
 >;
+
+/** The deliverable's current revision, and whether that revision is released. */
+export function currentRevisionStatus(
+  deliverable: Pick<ProjectDeliverable, 'current_revision_id'>,
+  revisions: ProjectDeliverableRevision[],
+  releases: DeliverableRelease[],
+): { revision: ProjectDeliverableRevision | null; released: boolean } {
+  const id = deliverable.current_revision_id;
+  return {
+    revision: revisions.find((revision) => revision.id === id) ?? null,
+    released: releases.some(
+      (release) => release.project_deliverable_revision_id === id,
+    ),
+  };
+}

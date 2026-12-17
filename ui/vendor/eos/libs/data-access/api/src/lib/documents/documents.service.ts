@@ -1,31 +1,38 @@
 import {
   apiFetch,
   apiFetchJson,
-  validateRequestSchema,
-} from '@eos/data-access/shared';
+  ApiError,
+  checkResponse,
+  withScope,
+  type ApiContext,
+  type ApiContextOptions,
+} from '@yeos/data-access/shared';
 import {
   bulkDeleteDocumentsRequestSchema,
+  citedFileMetadataResponseSchema,
   bulkDownloadDocumentsRequestSchema,
   bulkUpdateDocumentTagsRequestSchema,
   documentChunkListSchema,
   documentPaginationSchema,
   documentRenameRequestSchema,
+  documentTagListSchema,
   documentTagsUpdateRequestSchema,
-  documentTemplateSchema,
+  documentTemplateListSchema,
   documentUploadBatchResponseSchema,
   websiteIngestRequestSchema,
 } from './documents.schemas';
 import type {
+  CitedFileMetadata,
   DocumentChunkList,
+  DocumentListFilters,
   DocumentPagination,
   DocumentMetadata,
-  DocumentTemplate,
   DocumentRenameRequest,
   DocumentTagsUpdateRequest,
+  DocumentTemplate,
   DocumentUploadBatchResponse,
   WebsiteIngestRequest,
 } from './documents.schemas';
-import { ApiContextOptions, buildContextQuery } from '../context/context';
 
 const baseUrl = `${import.meta.env.VITE_API_URL}/files`;
 
@@ -57,66 +64,56 @@ const getUploadFilename = (file: File): string => {
   );
 };
 
-export async function listDocumentTemplates(
-  organizationId: string,
-  request?: Request,
-  options?: ApiContextOptions & {
-    nameContains?: string;
-    format?: 'docx' | 'dotx';
-    tags?: string[];
-    includeInactive?: boolean;
-  },
-): Promise<DocumentTemplate[]> {
-  const params = new URLSearchParams(
-    buildContextQuery(organizationId, options),
-  );
-  if (options?.nameContains) params.set('nameContains', options.nameContains);
-  if (options?.format) params.set('format', options.format);
-  for (const tag of options?.tags ?? []) params.append('tags', tag);
-  if (options?.includeInactive) params.set('include_inactive', 'true');
-  const response = await apiFetchJson(
-    `${baseUrl}/templates?${params.toString()}`,
-    {},
-    { request },
-  );
-  return documentTemplateSchema.array().parse(response);
-}
-
-export async function archiveDocumentTemplate(
-  templateId: string,
-  organizationId: string,
-  options?: ApiContextOptions,
-): Promise<{ id: string; status: string }> {
-  const params = buildContextQuery(organizationId, options);
-  return apiFetchJson(`${baseUrl}/templates/${templateId}/archive?${params}`, {
-    method: 'PATCH',
-  });
-}
-
 export async function listDocuments(
   organizationId: string,
-  request: Request | undefined,
   pagination: { page: number; pageSize: number },
   nameContains: string,
-  options?: ApiContextOptions & {
-    tags?: string[];
-    includeTemplates?: boolean;
-  },
+  options?: ApiContextOptions & DocumentListFilters,
+  context?: ApiContext,
 ): Promise<DocumentPagination> {
-  const contextQuery = buildContextQuery(organizationId, options);
-  const includeTemplatesQuery =
-    options?.includeTemplates === false ? '&includeTemplates=false' : '';
-  const tagsQuery = (options?.tags ?? [])
-    .map((tag) => `tags=${encodeURIComponent(tag)}`)
-    .join('&');
   return apiFetchJson(
-    `${baseUrl}?page=${pagination.page}&page_size=${pagination.pageSize}&nameContains=${encodeURIComponent(nameContains)}&${contextQuery}${includeTemplatesQuery}${tagsQuery ? `&${tagsQuery}` : ''}`,
+    withScope(baseUrl, organizationId, options, {
+      page: pagination.page,
+      page_size: pagination.pageSize,
+      nameContains,
+      includeTemplates:
+        options?.includeTemplates === false ? 'false' : undefined,
+      tags: options?.tags,
+      status: options?.status,
+      fileType: options?.fileType,
+      sort: options?.sort || undefined,
+      order: options?.order || undefined,
+    }),
     {},
-    {
-      request,
-      responseSchema: documentPaginationSchema,
-      schemaName: 'DocumentPagination',
-    },
+    { ctx: context, schema: documentPaginationSchema },
+  );
+}
+
+export async function listDocumentTags(
+  organizationId: string,
+  options?: ApiContextOptions,
+  context?: ApiContext,
+): Promise<string[]> {
+  return apiFetchJson(
+    withScope(`${baseUrl}/tags`, organizationId, options),
+    {},
+    { ctx: context, schema: documentTagListSchema },
+  );
+}
+
+/**
+ * The templates usable in this context: a workspace also gets the
+ * organization-wide ones.
+ */
+export async function listDocumentTemplates(
+  organizationId: string,
+  options?: ApiContextOptions,
+  context?: ApiContext,
+): Promise<DocumentTemplate[]> {
+  return apiFetchJson(
+    withScope(`${baseUrl}/templates`, organizationId, options),
+    {},
+    { ctx: context, schema: documentTemplateListSchema },
   );
 }
 
@@ -126,18 +123,11 @@ export async function patchDocumentTags(
   payload: DocumentTagsUpdateRequest,
   options?: ApiContextOptions,
 ): Promise<DocumentMetadata> {
-  const contextQuery = buildContextQuery(organizationId, options);
-  validateRequestSchema(documentTagsUpdateRequestSchema, payload, {
-    url: `${baseUrl}/${documentId}/tags?${contextQuery}`,
-    schemaName: 'DocumentTagsUpdateRequest',
-  });
-  return apiFetchJson(`${baseUrl}/${documentId}/tags?${contextQuery}`, {
-    method: 'PATCH',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(payload),
-  });
+  return apiFetchJson(
+    withScope(`${baseUrl}/${documentId}/tags`, organizationId, options),
+    { method: 'PATCH' },
+    { body: payload, requestSchema: documentTagsUpdateRequestSchema },
+  );
 }
 
 export async function renameDocument(
@@ -146,65 +136,10 @@ export async function renameDocument(
   payload: DocumentRenameRequest,
   options?: ApiContextOptions,
 ): Promise<DocumentMetadata> {
-  const contextQuery = buildContextQuery(organizationId, options);
-  validateRequestSchema(documentRenameRequestSchema, payload, {
-    url: `${baseUrl}/${documentId}/rename?${contextQuery}`,
-    schemaName: 'DocumentRenameRequest',
-  });
-  return apiFetchJson(`${baseUrl}/${documentId}/rename?${contextQuery}`, {
-    method: 'PATCH',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(payload),
-  });
-}
-
-export async function downloadDocument(
-  documentId: string,
-  organizationId: string,
-  request: Request,
-) {
-  void documentId;
-  void organizationId;
-  void request;
-}
-
-export async function uploadDocuments(
-  documents: File[],
-  organizationId: string,
-  request: Request,
-  options?: UploadDocumentsOptions,
-): Promise<unknown> {
-  const formData = new FormData();
-  for (const file of documents) {
-    formData.append('files', file, getUploadFilename(file));
-  }
-  formData.append('organizationId', organizationId);
-
-  if (options?.workspaceId) {
-    formData.append('workspaceId', options.workspaceId);
-  }
-  if (options?.asTemplate) {
-    formData.append('as_template', 'true');
-  }
-  if (options?.includeInKnowledgeBase) {
-    formData.append('include_in_knowledge_base', 'true');
-  }
-  if (options?.templateName) {
-    formData.append('template_name', options.templateName);
-  }
-  if (options?.templateDescription) {
-    formData.append('template_description', options.templateDescription);
-  }
-
   return apiFetchJson(
-    `${baseUrl}?${buildContextQuery(organizationId, options)}`,
-    {
-      method: 'POST',
-      body: formData,
-    },
-    { request },
+    withScope(`${baseUrl}/${documentId}/rename`, organizationId, options),
+    { method: 'PATCH' },
+    { body: payload, requestSchema: documentRenameRequestSchema },
   );
 }
 
@@ -213,25 +148,13 @@ export async function addWebsiteDocument(
   payload: WebsiteIngestRequest,
   options?: UploadDocumentsOptions,
 ): Promise<DocumentMetadata> {
-  const searchParams = new URLSearchParams(
-    buildContextQuery(organizationId, options),
+  return apiFetchJson(
+    withScope(`${baseUrl}/website`, organizationId, options, {
+      force: options?.force ? 'true' : undefined,
+    }),
+    { method: 'POST' },
+    { body: payload, requestSchema: websiteIngestRequestSchema },
   );
-  if (options?.force) {
-    searchParams.set('force', 'true');
-  }
-
-  validateRequestSchema(websiteIngestRequestSchema, payload, {
-    url: `${baseUrl}/website?${searchParams.toString()}`,
-    schemaName: 'WebsiteIngestRequest',
-  });
-
-  return apiFetchJson(`${baseUrl}/website?${searchParams.toString()}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(payload),
-  });
 }
 
 export async function uploadDocumentsWithProgress(
@@ -246,16 +169,13 @@ export async function uploadDocumentsWithProgress(
     formData.append('files', file, getUploadFilename(file));
   }
 
-  const searchParams = new URLSearchParams(
-    buildContextQuery(organizationId, options),
-  );
-  if (options?.force) {
-    searchParams.set('force', 'true');
-  }
+  const url = withScope(baseUrl, organizationId, options, {
+    force: options?.force ? 'true' : undefined,
+  });
 
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', `${baseUrl}?${searchParams.toString()}`);
+    xhr.open('POST', url);
     xhr.withCredentials = true;
 
     xhr.onload = () => {
@@ -269,22 +189,14 @@ export async function uploadDocumentsWithProgress(
         }
       }
       if (xhr.status >= 200 && xhr.status < 300) {
-        resolve(documentUploadBatchResponseSchema.parse(data));
+        resolve(checkResponse(documentUploadBatchResponseSchema, data, url));
         return;
       }
-      const error = new Error('Upload failed') as Error & {
-        status?: number;
-        data?: unknown;
-      };
-      error.status = xhr.status;
-      error.data = data;
-      reject(error);
+      reject(new ApiError(xhr.status, data));
     };
 
     xhr.onerror = () => {
-      const error = new Error('Upload failed') as Error & { status?: number };
-      error.status = xhr.status || 0;
-      reject(error);
+      reject(new ApiError(xhr.status || 0, null));
     };
 
     if (xhr.upload && onProgress) {
@@ -317,9 +229,9 @@ export async function deleteDocument(
   documentId: string,
   organizationId: string,
   options?: ApiContextOptions,
-): Promise<Response> {
-  return apiFetch(
-    `${baseUrl}/${documentId}?${buildContextQuery(organizationId, options)}`,
+): Promise<void> {
+  await apiFetch(
+    withScope(`${baseUrl}/${documentId}`, organizationId, options),
     {
       method: 'DELETE',
     },
@@ -330,12 +242,10 @@ export async function reprocessDocument(
   documentId: string,
   organizationId: string,
   options?: ApiContextOptions,
-): Promise<Response> {
-  return apiFetch(
-    `${baseUrl}/${documentId}/reprocess?${buildContextQuery(organizationId, options)}`,
-    {
-      method: 'POST',
-    },
+): Promise<void> {
+  await apiFetch(
+    withScope(`${baseUrl}/${documentId}/reprocess`, organizationId, options),
+    { method: 'POST' },
   );
 }
 
@@ -344,36 +254,14 @@ export async function bulkDownloadDocuments(
   organizationId: string,
   options?: ApiContextOptions,
 ): Promise<Blob> {
-  const payload = { file_ids: documentIds };
-  const contextQuery = buildContextQuery(organizationId, options);
-  const url = `${baseUrl}/bulk-download?${contextQuery}`;
-  validateRequestSchema(bulkDownloadDocumentsRequestSchema, payload, {
-    url,
-    schemaName: 'BulkDownloadDocumentsRequest',
-  });
-
-  const response = await apiFetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
+  const response = await apiFetch(
+    withScope(`${baseUrl}/bulk-download`, organizationId, options),
+    { method: 'POST' },
+    {
+      body: { file_ids: documentIds },
+      requestSchema: bulkDownloadDocumentsRequestSchema,
     },
-    body: JSON.stringify(payload),
-  });
-
-  if (!response.ok) {
-    const error = new Error('') as Error & {
-      status?: number;
-      response?: { data?: unknown };
-    };
-    error.status = response.status;
-    try {
-      error.response = { data: await response.clone().json() };
-    } catch {
-      error.response = { data: await response.clone().text() };
-    }
-    throw error;
-  }
-
+  );
   return response.blob();
 }
 
@@ -381,20 +269,15 @@ export async function bulkDeleteDocuments(
   documentIds: string[],
   organizationId: string,
   options?: ApiContextOptions,
-): Promise<Response> {
-  const payload = { file_ids: documentIds };
-  const contextQuery = buildContextQuery(organizationId, options);
-  validateRequestSchema(bulkDeleteDocumentsRequestSchema, payload, {
-    url: `${baseUrl}/bulk-delete?${contextQuery}`,
-    schemaName: 'BulkDeleteDocumentsRequest',
-  });
-  return apiFetch(`${baseUrl}/bulk-delete?${contextQuery}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
+): Promise<void> {
+  await apiFetch(
+    withScope(`${baseUrl}/bulk-delete`, organizationId, options),
+    { method: 'POST' },
+    {
+      body: { file_ids: documentIds },
+      requestSchema: bulkDeleteDocumentsRequestSchema,
     },
-    body: JSON.stringify(payload),
-  });
+  );
 }
 
 export async function bulkPatchDocumentTags(
@@ -402,21 +285,28 @@ export async function bulkPatchDocumentTags(
   organizationId: string,
   tags: string[],
   options?: ApiContextOptions,
-): Promise<Response> {
-  const payload = { file_ids: documentIds, tags };
-  const contextQuery = buildContextQuery(organizationId, options);
-  validateRequestSchema(bulkUpdateDocumentTagsRequestSchema, payload, {
-    url: `${baseUrl}/bulk-tags?${contextQuery}`,
-    schemaName: 'BulkUpdateDocumentTagsRequest',
-  });
-  return apiFetch(`${baseUrl}/bulk-tags?${contextQuery}`, {
-    method: 'PATCH',
-    headers: {
-      'Content-Type': 'application/json',
+): Promise<void> {
+  await apiFetch(
+    withScope(`${baseUrl}/bulk-tags`, organizationId, options),
+    { method: 'PATCH' },
+    {
+      body: { file_ids: documentIds, tags },
+      requestSchema: bulkUpdateDocumentTagsRequestSchema,
     },
-    body: JSON.stringify(payload),
-  });
+  );
 }
+
+export const documentChunksQueryKey = (
+  organizationId: string,
+  documentId: string,
+  options?: ApiContextOptions,
+) =>
+  [
+    'document-chunks',
+    organizationId,
+    options?.workspaceId ?? null,
+    documentId,
+  ] as const;
 
 export async function listDocumentChunks(
   documentId: string,
@@ -424,38 +314,55 @@ export async function listDocumentChunks(
   limit = 200,
   options?: ApiContextOptions,
 ): Promise<DocumentChunkList> {
-  const searchParams = new URLSearchParams(
-    buildContextQuery(organizationId, options),
-  );
-  searchParams.set('limit', String(limit));
-
   return apiFetchJson(
-    `${baseUrl}/${documentId}/chunks?${searchParams.toString()}`,
+    withScope(`${baseUrl}/${documentId}/chunks`, organizationId, options, {
+      limit,
+    }),
     {},
-    {
-      responseSchema: documentChunkListSchema,
-      schemaName: 'DocumentChunkList',
-    },
+    { schema: documentChunkListSchema },
   );
 }
 
+/** Where a file opens or downloads, e.g. a document or a file an answer cites. */
 export function getDocumentDownloadUrl(
   documentId: string,
-  organizationId: string,
+  organizationId: string | undefined,
   options?: ApiContextOptions,
 ): string {
-  return `${baseUrl}/${documentId}/download?${buildContextQuery(
+  return withScope(
+    `${baseUrl}/${documentId}/download`,
     organizationId,
     options,
-  )}`;
+  );
 }
 
-export async function deleteDocuments(
-  documentId: string,
-  organizationId: string,
-  request: Request,
-) {
-  void documentId;
-  void organizationId;
-  void request;
+/**
+ * Names and types of the files an answer cites; files the caller may not see
+ * are left out.
+ */
+export async function getCitedFilesMetadata(
+  fileIds: string[],
+  organizationId: string | undefined,
+  options?: ApiContextOptions,
+): Promise<CitedFileMetadata[]> {
+  const { files } = await apiFetchJson<{ files: CitedFileMetadata[] }>(
+    withScope(`${baseUrl}/batch-metadata`, organizationId, options),
+    { method: 'POST' },
+    { body: { file_ids: fileIds }, schema: citedFileMetadataResponseSchema },
+  );
+  return files;
+}
+
+/** An image the API extracted from a cited document. */
+export function citedImageUrl(
+  fileId: string,
+  imageId: string,
+  organizationId: string | undefined,
+  options?: ApiContextOptions,
+): string {
+  return withScope(
+    `${baseUrl}/${fileId}/images/${imageId}`,
+    organizationId,
+    options,
+  );
 }

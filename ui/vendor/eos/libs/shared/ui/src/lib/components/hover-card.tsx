@@ -1,5 +1,5 @@
 import { PreviewCard as HoverCardPrimitive } from '@base-ui/react/preview-card';
-import { cn } from '@eos/utils';
+import { cn } from '@yeos/utils';
 import * as React from 'react';
 
 type WithAsChild<T> = T & { asChild?: boolean };

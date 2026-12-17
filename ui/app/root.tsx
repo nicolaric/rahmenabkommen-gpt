@@ -1,7 +1,7 @@
-import '@eos/shared/styles/default.css';
+import '@yeos/shared/styles/default.css';
 import './styles.css';
-import { SidebarProvider, Toaster } from '@eos/shared/ui';
-import { themeSessionResolver } from '@eos/shared/theme/server';
+import { SidebarProvider, Toaster } from '@yeos/shared/ui';
+import { themeSessionResolver } from '@yeos/shared/theme/server';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LinksFunction, RouterContextProvider } from 'react-router';

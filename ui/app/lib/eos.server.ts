@@ -2,7 +2,7 @@
  * Server-side access to eos-api (yeos) with the organization's service key.
  * Shared by the browser proxy route and the conversation sync action.
  */
-import type { ConversationStreamMessage } from '@eos/app-ui/shared/client';
+import type { ConversationStreamMessage } from '@yeos/shared/chat-kit';
 
 export function getEosEnv() {
   const apiUrl = process.env.EOS_API_URL?.replace(/\/$/, '');

@@ -1,4 +1,4 @@
-import { themeSessionResolver } from '@eos/shared/theme/server';
+import { themeSessionResolver } from '@yeos/shared/theme/server';
 import { createReadableStreamFromReadable } from '@react-router/node';
 import { isbot } from 'isbot';
 import { PassThrough } from 'node:stream';

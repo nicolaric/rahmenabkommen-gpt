@@ -1,5 +1,7 @@
 export * from './lib/conversations/conversations.service';
 export * from './lib/conversations/conversations.schemas';
+export * from './lib/conversations/deltos';
+export * from './lib/conversations/deltos-shares';
 export * from './lib/conversation-attachments/conversation-attachments.service';
 export * from './lib/conversation-attachments/conversation-attachments.schemas';
 export * from './lib/openai/openai.service';
@@ -7,6 +9,7 @@ export * from './lib/openai/openai.schemas';
 export * from './lib/billing/billing.service';
 export * from './lib/billing/billing.schemas';
 export * from './lib/documents/documents.service';
+export * from './lib/recordings/recordings.service';
 export * from './lib/documents/documents.schemas';
 export * from './lib/organizations/organizations.service';
 export * from './lib/organizations/organizations.schemas';
@@ -52,7 +55,19 @@ export * from './lib/brain/brain.schemas';
 export * from './lib/brain/brain.service';
 export * from './lib/brain/commitments.schemas';
 export * from './lib/brain/commitments.service';
+export * from './lib/brain/working-rules.schemas';
+export * from './lib/brain/working-rules.service';
 export * from './lib/organization-context/organization-context.service';
 export * from './lib/organization-context/organization-context.schemas';
 export * from './lib/transcriptions/transcriptions.service';
 export * from './lib/transcriptions/transcriptions.schemas';
+export * from './lib/teams/teams.service';
+export * from './lib/teams/teams.schemas';
+export {
+  apiFetchBlob,
+  ApiError,
+  getApiErrorMessage,
+  getApiErrorStatus,
+  isApiErrorStatus,
+} from '@yeos/data-access/shared';
+export type { ApiContext, ApiContextOptions } from '@yeos/data-access/shared';

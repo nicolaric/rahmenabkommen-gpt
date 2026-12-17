@@ -6,8 +6,8 @@ import { I18nextProvider, initReactI18next } from 'react-i18next';
 import { HydratedRouter } from 'react-router/dom';
 import I18nextBrowserLanguageDetector from 'i18next-browser-languagedetector';
 import { ThemeProvider } from 'remix-themes';
-import { getInitialThemeFromDom } from '@eos/shared/theme/client';
-import { reloadOnStaleChunks } from '@eos/utils';
+import { getInitialThemeFromDom } from '@yeos/shared/theme/client';
+import { reloadOnStaleChunks } from '@yeos/utils';
 import { fallbackLanguage, languages } from './locales/languages';
 
 reloadOnStaleChunks();

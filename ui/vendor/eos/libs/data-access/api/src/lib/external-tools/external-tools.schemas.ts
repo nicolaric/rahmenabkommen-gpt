@@ -1,5 +1,15 @@
 import { z } from 'zod';
 
+export const httpMethodSchema = z.enum([
+  'GET',
+  'POST',
+  'PUT',
+  'PATCH',
+  'DELETE',
+]);
+
+export type HttpMethod = z.infer<typeof httpMethodSchema>;
+
 export const externalToolOAuth2ModeSchema = z.enum([
   'authorization_code',
   'client_credentials',
@@ -55,7 +65,6 @@ export type ExternalToolHeaderResponse = z.infer<
   typeof externalToolHeaderResponseSchema
 >;
 
-// Collection auth response schema
 export const externalToolOAuth2ResponseSchema = z.object({
   mode: externalToolOAuth2ModeSchema.nullable().optional(),
   authorization_url: z.string().nullable().optional(),
@@ -80,7 +89,6 @@ export type ExternalToolCollectionAuthResponse = z.infer<
   typeof externalToolCollectionAuthResponseSchema
 >;
 
-// Collection schema
 export const externalToolCollectionSchema = z.object({
   id: z.string(),
   organization_id: z.string(),
@@ -109,16 +117,6 @@ export type ExternalToolOAuth2StartRequest = z.infer<
 export const externalToolOAuth2StartResponseSchema = z.object({
   authorization_url: z.string(),
 });
-export const externalToolOAuth2StatusResponseSchema = z.object({
-  status: z.enum(['not_configured', 'configured', 'connected', 'reconnect_required']),
-  scopes: z.array(z.string()).default([]),
-  expires_at: z.string().nullable().optional(),
-  has_access_token: z.boolean().default(false),
-  has_refresh_token: z.boolean().default(false),
-});
-export type ExternalToolOAuth2StatusResponse = z.infer<
-  typeof externalToolOAuth2StatusResponseSchema
->;
 
 export const externalToolCollectionListResponseSchema = z.object({
   data: z.array(externalToolCollectionSchema),
@@ -129,18 +127,30 @@ export type ExternalToolCollectionListResponse = z.infer<
   typeof externalToolCollectionListResponseSchema
 >;
 
+/** Whether calling the tool needs approval: `auto` follows the HTTP method. */
+export const externalToolApprovalOverrideSchema = z.enum([
+  'auto',
+  'always',
+  'never',
+]);
+
+export type ExternalToolApprovalOverride = z.infer<
+  typeof externalToolApprovalOverrideSchema
+>;
+
 export const externalToolSchema = z.object({
   id: z.string(),
   organization_id: z.string(),
   collection_id: z.string().nullable().optional(),
   name: z.string(),
   description: z.string().nullable().optional(),
-  method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']),
+  method: httpMethodSchema,
   url: z.string(),
   headers: z.array(externalToolHeaderResponseSchema),
   auth: externalToolAuthResponseSchema,
   input_schema: z.record(z.string(), z.any()),
   enabled: z.boolean().default(true),
+  approval_override: externalToolApprovalOverrideSchema.default('auto'),
   source: z.enum(['custom', 'predefined']).optional().default('custom'),
   template_version_id: z.string().nullable().optional(),
   created_at: z.string(),
@@ -161,12 +171,13 @@ export type ExternalToolListResponse = z.infer<
 export const externalToolCreateRequestSchema = z.object({
   name: z.string().min(1).max(128),
   description: z.string().nullable().optional(),
-  method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']),
+  method: httpMethodSchema,
   url: z.string().min(1),
   collection_id: z.string().nullable().optional(),
   headers: z.array(externalToolHeaderSchema).optional(),
   auth: externalToolAuthSchema.optional(),
   input_schema: z.record(z.string(), z.any()),
+  approval_override: externalToolApprovalOverrideSchema.optional(),
 });
 
 export type ExternalToolCreateRequest = z.infer<
@@ -176,13 +187,14 @@ export type ExternalToolCreateRequest = z.infer<
 export const externalToolUpdateRequestSchema = z.object({
   name: z.string().min(1).max(128).optional(),
   description: z.string().nullable().optional(),
-  method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']).optional(),
+  method: httpMethodSchema.optional(),
   url: z.string().optional(),
   collection_id: z.string().nullable().optional(),
   headers: z.array(externalToolHeaderSchema).optional(),
   auth: externalToolAuthSchema.optional(),
   input_schema: z.record(z.string(), z.any()).optional(),
   enabled: z.boolean().optional(),
+  approval_override: externalToolApprovalOverrideSchema.optional(),
 });
 
 export type ExternalToolUpdateRequest = z.infer<
@@ -198,15 +210,6 @@ export type ExternalToolDeleteResponse = z.infer<
   typeof externalToolDeleteResponseSchema
 >;
 
-export const externalToolInvokeRequestSchema = z.object({
-  input: z.record(z.string(), z.any()).optional(),
-});
-
-export type ExternalToolInvokeRequest = z.infer<
-  typeof externalToolInvokeRequestSchema
->;
-
-// Collection create/update schemas
 export const externalToolCollectionCreateRequestSchema = z.object({
   name: z.string().min(1).max(128),
   description: z.string().nullable().optional(),
@@ -227,7 +230,6 @@ export type ExternalToolCollectionUpdateRequest = z.infer<
   typeof externalToolCollectionUpdateRequestSchema
 >;
 
-// OpenAPI import schemas
 export const openAPIToolPreviewSchema = z.object({
   name: z.string(),
   method: z.string(),
@@ -279,10 +281,10 @@ export const openAPIImportResponseSchema = z.object({
 
 export type OpenAPIImportResponse = z.infer<typeof openAPIImportResponseSchema>;
 
-// Bulk update schemas
 export const externalToolBulkUpdateRequestSchema = z.object({
   headers: z.array(externalToolHeaderSchema).optional(),
   auth: externalToolAuthSchema.optional(),
+  approval_override: externalToolApprovalOverrideSchema.optional(),
 });
 
 export type ExternalToolBulkUpdateRequest = z.infer<

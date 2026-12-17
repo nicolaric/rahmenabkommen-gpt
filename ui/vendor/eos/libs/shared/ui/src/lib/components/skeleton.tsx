@@ -1,4 +1,4 @@
-import { cn } from "@eos/utils"
+import { cn } from "@yeos/utils"
 
 function Skeleton({ className, ...props }: React.ComponentProps<"div">) {
   return (

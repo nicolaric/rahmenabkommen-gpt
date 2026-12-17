@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { ArrowDownIcon } from 'lucide-react';
 
-import { cn } from '@eos/utils';
+import { cn } from '@yeos/utils';
 
 import { HoverCard, HoverCardContent, HoverCardTrigger } from './hover-card';
 
@@ -24,6 +24,14 @@ type MessageScrollerContextValue = {
   visibleMessageIds: string[];
   registerAnchor: (anchor: MessageScrollerAnchor) => () => void;
   scrollToAnchor: (id: string) => void;
+  /**
+   * Brings any rendered message to the top, also one that is no scroll anchor.
+   * Returns the message element, or null when it is not rendered.
+   */
+  scrollToMessage: (
+    id: string,
+    options?: { behavior?: ScrollBehavior },
+  ) => HTMLElement | null;
   subscribeToVisibility: () => () => void;
 };
 
@@ -177,6 +185,39 @@ function MessageScrollerProvider({
     });
   }, []);
 
+  const scrollToMessage = React.useCallback(
+    (
+      id: string,
+      { behavior = 'smooth' }: { behavior?: ScrollBehavior } = {},
+    ) => {
+      const viewport = viewportRef.current;
+      if (!viewport) return null;
+      const element = Array.from(
+        viewport.querySelectorAll<HTMLElement>('[data-message-id]'),
+      ).find((node) => node.dataset['messageId'] === id);
+      if (!element) return null;
+
+      isAtEndRef.current = false;
+      holdUntilRef.current = performance.now() + 1200;
+      // On phones the document scrolls and the viewport only grows with its
+      // content (see `measure` below); then the window has to move instead.
+      if (window.getComputedStyle(viewport).overflowY === 'visible') {
+        const header = 72;
+        window.scrollTo({
+          top: element.getBoundingClientRect().top + window.scrollY - header,
+          behavior,
+        });
+      } else {
+        const offset =
+          element.getBoundingClientRect().top -
+          viewport.getBoundingClientRect().top;
+        viewport.scrollTo({ top: viewport.scrollTop + offset - 8, behavior });
+      }
+      return element;
+    },
+    [],
+  );
+
   const scrollToEnd = React.useCallback(() => {
     const viewport = viewportRef.current;
     if (!viewport) return;
@@ -199,7 +240,7 @@ function MessageScrollerProvider({
     if (!viewport) return;
 
     const measure = () => {
-      // On mobile Swissmem lets the document own scrolling so Safari can
+      // A host may let the document own scrolling on mobile so Safari can
       // collapse its browser chrome. In that mode this element grows with its
       // content; using its clientHeight to size the last turn would create a
       // feedback loop and make the page endlessly tall.
@@ -275,6 +316,7 @@ function MessageScrollerProvider({
       visibleMessageIds,
       registerAnchor,
       scrollToAnchor,
+      scrollToMessage,
       subscribeToVisibility,
     }),
     [
@@ -289,6 +331,7 @@ function MessageScrollerProvider({
       visibleMessageIds,
       registerAnchor,
       scrollToAnchor,
+      scrollToMessage,
       subscribeToVisibility,
     ],
   );

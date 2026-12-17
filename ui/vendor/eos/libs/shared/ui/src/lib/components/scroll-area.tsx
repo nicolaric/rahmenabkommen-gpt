@@ -1,5 +1,5 @@
 import { ScrollArea as ScrollAreaPrimitive } from '@base-ui/react/scroll-area';
-import { cn } from '@eos/utils';
+import { cn } from '@yeos/utils';
 import * as React from 'react';
 
 function ScrollArea({

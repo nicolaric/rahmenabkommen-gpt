@@ -3,7 +3,7 @@ import useEmblaCarousel, {
     type UseEmblaCarouselType,
 } from 'embla-carousel-react';
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
-import { cn } from '@eos/utils';
+import { cn } from '@yeos/utils';
 import { Button } from './button';
 
 type CarouselApi = UseEmblaCarouselType[1];

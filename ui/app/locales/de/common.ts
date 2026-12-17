@@ -4,6 +4,9 @@ export default {
     'Stelle deine Frage zum Paket Schweiz-EU. Die Antworten sind sachlich, neutral und basieren ausschliesslich auf den offiziellen Verträgen – ohne Meinungen, Bewertungen oder Spekulationen.',
   disclaimer: 'KI kann Fehler machen, bitte überprüfe die Antworten.',
   askYourQuestion: 'Stelle deine Frage zum Paket Schweiz-EU...',
+  includeEuLaw: 'EU-Recht einbeziehen',
+  includeEuLawHint:
+    'Durchsucht zusätzlich die übernommenen EU-Rechtsakte und die Bestimmungen, auf die sie verweisen.',
   poweredBy: 'Bereitgestellt von',
   help: 'Hilfe',
   toggleTheme: 'Farbschema wechseln',

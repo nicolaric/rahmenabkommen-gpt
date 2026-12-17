@@ -29,6 +29,7 @@ export const conversationSignalStatusSchema = z.enum([
   'dismissed',
   'linked',
   'failed',
+  'superseded',
 ]);
 
 export const conversationSignalSchema = z.object({
@@ -60,17 +61,6 @@ export const conversationSignalSchema = z.object({
 });
 
 export type ConversationSignal = z.infer<typeof conversationSignalSchema>;
-
-export const conversationSignalLinkRequestSchema = z.object({
-  conversation_id: z.string().uuid(),
-  initiative_id: z.string().uuid(),
-  project_deliverable_id: z.string().uuid(),
-  project_deliverable_revision_id: z.string().uuid(),
-});
-
-export type ConversationSignalLinkRequest = z.infer<
-  typeof conversationSignalLinkRequestSchema
->;
 
 export const initiativeDraftStatusSchema = z.enum([
   'pending',

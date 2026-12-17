@@ -1,5 +1,5 @@
 import { Select as SelectPrimitive } from '@base-ui/react/select';
-import { cn } from '@eos/utils';
+import { cn } from '@yeos/utils';
 import { CheckIcon, ChevronDownIcon } from 'lucide-react';
 import * as React from 'react';
 

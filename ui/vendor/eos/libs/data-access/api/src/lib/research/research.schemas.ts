@@ -78,17 +78,6 @@ export type ResearchPackCreateRequest = z.infer<
   typeof researchPackCreateRequestSchema
 >;
 
-export const researchPackUpdateRequestSchema = z.object({
-  question: z.string().min(1).optional(),
-  objective: z.string().min(1).optional(),
-  findings: z.array(findingSchema).optional(),
-  knowledge_gaps: z.array(knowledgeGapSchema).optional(),
-});
-
-export type ResearchPackUpdateRequest = z.infer<
-  typeof researchPackUpdateRequestSchema
->;
-
 export const researchRunSchema = z.object({
   id: z.string().uuid(),
   research_pack_id: z.string().uuid(),

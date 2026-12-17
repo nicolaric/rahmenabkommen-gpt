@@ -5,16 +5,37 @@ import {
     OctagonXIcon,
     TriangleAlertIcon,
 } from 'lucide-react';
-import { useTheme } from 'next-themes';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { Toaster as Sonner, type ToasterProps } from 'sonner';
 
-const Toaster = ({ ...props }: ToasterProps) => {
-    const { theme = 'system' } = useTheme();
+function readDocumentTheme(): 'light' | 'dark' {
+    if (typeof document === 'undefined') return 'light';
+    return document.documentElement.classList.contains('dark')
+        ? 'dark'
+        : 'light';
+}
+
+const Toaster = ({ theme: themeProp, ...props }: ToasterProps) => {
+    const [documentTheme, setDocumentTheme] = useState<'light' | 'dark'>(
+        readDocumentTheme,
+    );
+
+    useEffect(() => {
+        if (typeof document === 'undefined') return;
+        const sync = () => setDocumentTheme(readDocumentTheme());
+        sync();
+        const observer = new MutationObserver(sync);
+        observer.observe(document.documentElement, {
+            attributes: true,
+            attributeFilter: ['class'],
+        });
+        return () => observer.disconnect();
+    }, []);
 
     return (
         <Sonner
-            theme={theme as ToasterProps['theme']}
-            className="toaster group bg-white dark:bg-black"
+            theme={themeProp ?? documentTheme}
+            className="toaster group"
             position="top-center"
             icons={{
                 success: <CircleCheckIcon className="size-4" />,
@@ -25,11 +46,11 @@ const Toaster = ({ ...props }: ToasterProps) => {
             }}
             style={
                 {
-                    //'--normal-bg': 'var(--popover)',
+                    '--normal-bg': 'var(--popover)',
                     '--normal-text': 'var(--popover-foreground)',
                     '--normal-border': 'var(--border)',
                     '--border-radius': 'var(--radius)',
-                } as React.CSSProperties
+                } as CSSProperties
             }
             {...props}
         />

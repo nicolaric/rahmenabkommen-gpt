@@ -1,8 +1,8 @@
 import {
   apiFetchJson,
-  RequestContext,
-  validateRequestSchema,
-} from '@eos/data-access/shared';
+  withQuery,
+  type ApiContext,
+} from '@yeos/data-access/shared';
 import type {
   ToolsConfigResponse,
   ToolsConfigUpdateRequest,
@@ -16,45 +16,28 @@ const baseUrl = `${import.meta.env.VITE_API_URL}/tools`;
 
 export async function getToolsConfig(
   organizationId: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<ToolsConfigResponse> {
   return apiFetchJson(
-    `${baseUrl}?organizationId=${organizationId}`,
-    {
-      method: 'GET',
-    },
-    {
-      ...context,
-      responseSchema: toolsConfigResponseSchema,
-      schemaName: 'ToolsConfigResponse',
-    },
+    withQuery(baseUrl, { organizationId }),
+    { method: 'GET' },
+    { ctx: context, schema: toolsConfigResponseSchema },
   );
 }
 
 export async function updateToolsConfig(
   organizationId: string,
   payload: ToolsConfigUpdateRequest,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<ToolsConfigResponse> {
-  validateRequestSchema(toolsConfigUpdateRequestSchema, payload, {
-    url: baseUrl,
-    schemaName: 'ToolsConfigUpdateRequest',
-  });
   return apiFetchJson(
-    `${baseUrl}?organizationId=${organizationId}`,
+    withQuery(baseUrl, { organizationId }),
+    { method: 'PATCH' },
     {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    },
-    {
-      ...context,
+      ctx: context,
+      body: payload,
       requestSchema: toolsConfigUpdateRequestSchema,
-      responseSchema: toolsConfigResponseSchema,
-      schemaName: 'ToolsConfigUpdateResponse',
-      requestBody: payload,
+      schema: toolsConfigResponseSchema,
     },
   );
 }

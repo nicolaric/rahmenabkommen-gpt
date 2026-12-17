@@ -4,6 +4,7 @@ import {
   externalToolAuthResponseSchema,
   externalToolHeaderSchema,
   externalToolHeaderResponseSchema,
+  httpMethodSchema,
 } from '../external-tools/external-tools.schemas';
 
 export const predefinedOrgStateSchema = z.object({
@@ -31,7 +32,6 @@ const predefinedAgentTemplateBaseSchema = z.object({
   model: z.string().min(1).max(100),
   temperature: z.number().min(0).max(2),
   top_p: z.number().min(0).max(1),
-  max_tokens: z.number().int().positive().nullable().optional(),
   documents_scope: z.enum(['all', 'selected']),
   document_ids: z.array(z.string()).nullable().optional(),
   tools_enabled: z.array(z.string()).optional(),
@@ -68,7 +68,6 @@ export const predefinedAgentTemplateVersionSchema = z.object({
   model: z.string(),
   temperature: z.number(),
   top_p: z.number(),
-  max_tokens: z.number().nullable().optional(),
   documents_scope: z.enum(['all', 'selected']),
   document_ids: z.array(z.string()).nullable().optional(),
   tools_enabled: z.array(z.string()),
@@ -121,7 +120,7 @@ export type PredefinedAgentTemplateOrgListResponse = z.infer<
 const predefinedExternalToolTemplateBaseSchema = z.object({
   name: z.string().min(1).max(128),
   description: z.string().nullable().optional(),
-  method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']),
+  method: httpMethodSchema,
   url: z.string().min(1),
   headers: z.array(externalToolHeaderSchema).nullable().optional(),
   auth: externalToolAuthSchema.nullable().optional(),
@@ -152,7 +151,7 @@ export const predefinedExternalToolTemplateVersionSchema = z.object({
   version: z.string(),
   name: z.string(),
   description: z.string().nullable().optional(),
-  method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']),
+  method: httpMethodSchema,
   url: z.string(),
   headers: z.array(externalToolHeaderResponseSchema),
   auth: externalToolAuthResponseSchema,
@@ -187,6 +186,7 @@ export type PredefinedExternalToolTemplateListResponse = z.infer<
 export const predefinedExternalToolTemplateOrgResponseSchema = z.object({
   template: predefinedExternalToolTemplateSchema,
   org_state: predefinedOrgStateSchema.nullable().optional(),
+  included_in_agent_template: z.boolean().optional(),
 });
 
 export type PredefinedExternalToolTemplateOrgResponse = z.infer<

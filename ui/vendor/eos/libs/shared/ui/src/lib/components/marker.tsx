@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 
-import { cn } from '@eos/utils';
+import { cn } from '@yeos/utils';
 
 const markerVariants = cva(
     'flex w-fit items-center gap-2 text-sm text-muted-foreground [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',

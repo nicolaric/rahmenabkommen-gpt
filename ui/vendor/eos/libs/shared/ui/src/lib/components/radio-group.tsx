@@ -2,7 +2,7 @@
 
 import { Radio as RadioPrimitive } from '@base-ui/react/radio';
 import { RadioGroup as RadioGroupPrimitive } from '@base-ui/react/radio-group';
-import { cn } from '@eos/utils';
+import { cn } from '@yeos/utils';
 import { CircleIcon } from 'lucide-react';
 import * as React from 'react';
 

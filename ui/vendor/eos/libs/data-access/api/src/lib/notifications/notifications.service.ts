@@ -1,7 +1,9 @@
 import {
+  apiFetch,
   apiFetchJson,
-  RequestContext,
-} from '@eos/data-access/shared';
+  withQuery,
+  type ApiContext,
+} from '@yeos/data-access/shared';
 import type {
   MarkAllReadResponse,
   NotificationListResponse,
@@ -17,62 +19,42 @@ const baseUrl = `${import.meta.env.VITE_API_URL}/notifications`;
 
 export async function listNotifications(
   params: { limit?: number; offset?: number } = {},
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<NotificationListResponse> {
-  const search = new URLSearchParams();
-  if (params.limit !== undefined) search.set('limit', String(params.limit));
-  if (params.offset !== undefined) search.set('offset', String(params.offset));
-  const query = search.toString();
-
   return apiFetchJson(
-    `${baseUrl}${query ? `?${query}` : ''}`,
+    withQuery(baseUrl, { limit: params.limit, offset: params.offset }),
     { method: 'GET' },
-    {
-      ...context,
-      responseSchema: notificationListResponseSchema,
-      schemaName: 'NotificationListResponse',
-    },
+    { ctx: context, schema: notificationListResponseSchema },
   );
 }
 
 export async function getUnreadNotificationCount(
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<UnreadCountResponse> {
   return apiFetchJson(
     `${baseUrl}/unread-count`,
     { method: 'GET' },
-    {
-      ...context,
-      responseSchema: unreadCountResponseSchema,
-      schemaName: 'UnreadCountResponse',
-    },
+    { ctx: context, schema: unreadCountResponseSchema },
   );
 }
 
 export async function markNotificationRead(
   notificationId: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<void> {
-  await apiFetchJson(
+  await apiFetch(
     `${baseUrl}/${notificationId}/read`,
     { method: 'POST' },
-    {
-      ...context,
-      schemaName: 'MarkNotificationRead',
-    },
+    { ctx: context },
   );
 }
 
 export async function markAllNotificationsRead(
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<MarkAllReadResponse> {
   return apiFetchJson(
     `${baseUrl}/read-all`,
     { method: 'POST' },
-    {
-      ...context,
-      responseSchema: markAllReadResponseSchema,
-      schemaName: 'MarkAllReadResponse',
-    },
+    { ctx: context, schema: markAllReadResponseSchema },
   );
 }

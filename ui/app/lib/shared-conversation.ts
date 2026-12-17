@@ -1,4 +1,4 @@
-import type { ConversationStreamMessage } from '@eos/app-ui/shared/client';
+import type { ConversationStreamMessage } from '@yeos/shared/chat-kit';
 
 /**
  * How a yeos answer's sources are stored in the Flask `message.sources`

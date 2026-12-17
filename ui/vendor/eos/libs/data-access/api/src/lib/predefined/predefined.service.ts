@@ -1,8 +1,8 @@
 import {
   apiFetchJson,
-  RequestContext,
-  validateRequestSchema,
-} from '@eos/data-access/shared';
+  withQuery,
+  type ApiContext,
+} from '@yeos/data-access/shared';
 import type {
   PredefinedAgentTemplateCreateRequest,
   PredefinedAgentTemplateListResponse,
@@ -38,40 +38,27 @@ const adminBaseUrl = `${import.meta.env.VITE_API_URL}/admin/predefined`;
 const orgBaseUrl = `${import.meta.env.VITE_API_URL}/predefined`;
 
 export async function listPredefinedAgentTemplates(
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<PredefinedAgentTemplateListResponse> {
   return apiFetchJson(
     `${adminBaseUrl}/agents/templates`,
     { method: 'GET' },
-    {
-      ...context,
-      responseSchema: predefinedAgentTemplateListResponseSchema,
-      schemaName: 'PredefinedAgentTemplateListResponse',
-    },
+    { ctx: context, schema: predefinedAgentTemplateListResponseSchema },
   );
 }
 
 export async function createPredefinedAgentTemplate(
   payload: PredefinedAgentTemplateCreateRequest,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<PredefinedAgentTemplateVersion> {
-  validateRequestSchema(predefinedAgentTemplateCreateRequestSchema, payload, {
-    url: `${adminBaseUrl}/agents/templates`,
-    schemaName: 'PredefinedAgentTemplateCreateRequest',
-  });
   return apiFetchJson(
     `${adminBaseUrl}/agents/templates`,
+    { method: 'POST' },
     {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    },
-    {
-      ...context,
+      ctx: context,
       requestSchema: predefinedAgentTemplateCreateRequestSchema,
-      responseSchema: predefinedAgentTemplateVersionSchema,
-      schemaName: 'PredefinedAgentTemplateCreateResponse',
-      requestBody: payload,
+      schema: predefinedAgentTemplateVersionSchema,
+      body: payload,
     },
   );
 }
@@ -79,79 +66,53 @@ export async function createPredefinedAgentTemplate(
 export async function publishPredefinedAgentTemplateVersion(
   templateId: string,
   payload: PredefinedAgentTemplateVersionRequest,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<PredefinedAgentTemplateVersion> {
-  validateRequestSchema(predefinedAgentTemplateVersionRequestSchema, payload, {
-    url: `${adminBaseUrl}/agents/templates/${templateId}/versions`,
-    schemaName: 'PredefinedAgentTemplateVersionRequest',
-  });
   return apiFetchJson(
     `${adminBaseUrl}/agents/templates/${templateId}/versions`,
+    { method: 'POST' },
     {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    },
-    {
-      ...context,
+      ctx: context,
       requestSchema: predefinedAgentTemplateVersionRequestSchema,
-      responseSchema: predefinedAgentTemplateVersionSchema,
-      schemaName: 'PredefinedAgentTemplateVersionResponse',
-      requestBody: payload,
+      schema: predefinedAgentTemplateVersionSchema,
+      body: payload,
     },
   );
 }
 
 export async function deletePredefinedAgentTemplate(
   templateId: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<PredefinedTemplateDeleteResponse> {
   return apiFetchJson(
     `${adminBaseUrl}/agents/templates/${templateId}`,
     { method: 'DELETE' },
-    {
-      ...context,
-      responseSchema: predefinedTemplateDeleteResponseSchema,
-      schemaName: 'PredefinedAgentTemplateDeleteResponse',
-    },
+    { ctx: context, schema: predefinedTemplateDeleteResponseSchema },
   );
 }
 
 export async function listPredefinedExternalToolTemplates(
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<PredefinedExternalToolTemplateListResponse> {
   return apiFetchJson(
     `${adminBaseUrl}/external-tools/templates`,
     { method: 'GET' },
-    {
-      ...context,
-      responseSchema: predefinedExternalToolTemplateListResponseSchema,
-      schemaName: 'PredefinedExternalToolTemplateListResponse',
-    },
+    { ctx: context, schema: predefinedExternalToolTemplateListResponseSchema },
   );
 }
 
 export async function createPredefinedExternalToolTemplate(
   payload: PredefinedExternalToolTemplateCreateRequest,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<PredefinedExternalToolTemplateVersion> {
-  validateRequestSchema(predefinedExternalToolTemplateCreateRequestSchema, payload, {
-    url: `${adminBaseUrl}/external-tools/templates`,
-    schemaName: 'PredefinedExternalToolTemplateCreateRequest',
-  });
   return apiFetchJson(
     `${adminBaseUrl}/external-tools/templates`,
+    { method: 'POST' },
     {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    },
-    {
-      ...context,
+      ctx: context,
       requestSchema: predefinedExternalToolTemplateCreateRequestSchema,
-      responseSchema: predefinedExternalToolTemplateVersionSchema,
-      schemaName: 'PredefinedExternalToolTemplateCreateResponse',
-      requestBody: payload,
+      schema: predefinedExternalToolTemplateVersionSchema,
+      body: payload,
     },
   );
 }
@@ -159,60 +120,39 @@ export async function createPredefinedExternalToolTemplate(
 export async function publishPredefinedExternalToolTemplateVersion(
   templateId: string,
   payload: PredefinedExternalToolTemplateVersionRequest,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<PredefinedExternalToolTemplateVersion> {
-  validateRequestSchema(
-    predefinedExternalToolTemplateVersionRequestSchema,
-    payload,
-    {
-      url: `${adminBaseUrl}/external-tools/templates/${templateId}/versions`,
-      schemaName: 'PredefinedExternalToolTemplateVersionRequest',
-    },
-  );
   return apiFetchJson(
     `${adminBaseUrl}/external-tools/templates/${templateId}/versions`,
+    { method: 'POST' },
     {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    },
-    {
-      ...context,
+      ctx: context,
       requestSchema: predefinedExternalToolTemplateVersionRequestSchema,
-      responseSchema: predefinedExternalToolTemplateVersionSchema,
-      schemaName: 'PredefinedExternalToolTemplateVersionResponse',
-      requestBody: payload,
+      schema: predefinedExternalToolTemplateVersionSchema,
+      body: payload,
     },
   );
 }
 
 export async function deletePredefinedExternalToolTemplate(
   templateId: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<PredefinedTemplateDeleteResponse> {
   return apiFetchJson(
     `${adminBaseUrl}/external-tools/templates/${templateId}`,
     { method: 'DELETE' },
-    {
-      ...context,
-      responseSchema: predefinedTemplateDeleteResponseSchema,
-      schemaName: 'PredefinedExternalToolTemplateDeleteResponse',
-    },
+    { ctx: context, schema: predefinedTemplateDeleteResponseSchema },
   );
 }
 
 export async function listOrgPredefinedAgentTemplates(
   organizationId: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<PredefinedAgentTemplateOrgListResponse> {
   return apiFetchJson(
-    `${orgBaseUrl}/agents?organizationId=${organizationId}`,
+    withQuery(`${orgBaseUrl}/agents`, { organizationId }),
     { method: 'GET' },
-    {
-      ...context,
-      responseSchema: predefinedAgentTemplateOrgListResponseSchema,
-      schemaName: 'PredefinedAgentTemplateOrgListResponse',
-    },
+    { ctx: context, schema: predefinedAgentTemplateOrgListResponseSchema },
   );
 }
 
@@ -220,40 +160,30 @@ export async function updateOrgPredefinedAgentTemplateState(
   organizationId: string,
   templateId: string,
   payload: PredefinedOrgStateUpdateRequest,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<PredefinedOrgState> {
-  validateRequestSchema(predefinedOrgStateUpdateRequestSchema, payload, {
-    url: `${orgBaseUrl}/agents/${templateId}`,
-    schemaName: 'PredefinedOrgStateUpdateRequest',
-  });
   return apiFetchJson(
-    `${orgBaseUrl}/agents/${templateId}?organizationId=${organizationId}`,
+    withQuery(`${orgBaseUrl}/agents/${templateId}`, { organizationId }),
+    { method: 'PATCH' },
     {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    },
-    {
-      ...context,
+      ctx: context,
       requestSchema: predefinedOrgStateUpdateRequestSchema,
-      responseSchema: predefinedOrgStateSchema,
-      schemaName: 'PredefinedOrgStateResponse',
-      requestBody: payload,
+      schema: predefinedOrgStateSchema,
+      body: payload,
     },
   );
 }
 
 export async function listOrgPredefinedExternalToolTemplates(
   organizationId: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<PredefinedExternalToolTemplateOrgListResponse> {
   return apiFetchJson(
-    `${orgBaseUrl}/external-tools?organizationId=${organizationId}`,
+    withQuery(`${orgBaseUrl}/external-tools`, { organizationId }),
     { method: 'GET' },
     {
-      ...context,
-      responseSchema: predefinedExternalToolTemplateOrgListResponseSchema,
-      schemaName: 'PredefinedExternalToolTemplateOrgListResponse',
+      ctx: context,
+      schema: predefinedExternalToolTemplateOrgListResponseSchema,
     },
   );
 }
@@ -262,25 +192,16 @@ export async function updateOrgPredefinedExternalToolTemplateState(
   organizationId: string,
   templateId: string,
   payload: PredefinedOrgStateUpdateRequest,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<PredefinedOrgState> {
-  validateRequestSchema(predefinedOrgStateUpdateRequestSchema, payload, {
-    url: `${orgBaseUrl}/external-tools/${templateId}`,
-    schemaName: 'PredefinedOrgStateUpdateRequest',
-  });
   return apiFetchJson(
-    `${orgBaseUrl}/external-tools/${templateId}?organizationId=${organizationId}`,
+    withQuery(`${orgBaseUrl}/external-tools/${templateId}`, { organizationId }),
+    { method: 'PATCH' },
     {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    },
-    {
-      ...context,
+      ctx: context,
       requestSchema: predefinedOrgStateUpdateRequestSchema,
-      responseSchema: predefinedOrgStateSchema,
-      schemaName: 'PredefinedOrgStateResponse',
-      requestBody: payload,
+      schema: predefinedOrgStateSchema,
+      body: payload,
     },
   );
 }

@@ -1,8 +1,4 @@
-import {
-  apiFetchJson,
-  RequestContext,
-  validateRequestSchema,
-} from '@eos/data-access/shared';
+import { apiFetchJson, type ApiContext } from '@yeos/data-access/shared';
 import type {
   NotificationPreferencesResponse,
   UpdateNotificationPreferencesRequest,
@@ -15,41 +11,27 @@ import {
 const baseUrl = `${import.meta.env.VITE_API_URL}/users/me/notification-preferences`;
 
 export async function getNotificationPreferences(
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<NotificationPreferencesResponse> {
   return apiFetchJson(
     baseUrl,
     { method: 'GET' },
-    {
-      ...context,
-      responseSchema: notificationPreferencesResponseSchema,
-      schemaName: 'NotificationPreferencesResponse',
-    },
+    { ctx: context, schema: notificationPreferencesResponseSchema },
   );
 }
 
 export async function updateNotificationPreferences(
   payload: UpdateNotificationPreferencesRequest,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<NotificationPreferencesResponse> {
-  validateRequestSchema(updateNotificationPreferencesRequestSchema, payload, {
-    url: baseUrl,
-    schemaName: 'UpdateNotificationPreferencesRequest',
-  });
   return apiFetchJson(
     baseUrl,
+    { method: 'PATCH' },
     {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    },
-    {
-      ...context,
-      responseSchema: notificationPreferencesResponseSchema,
-      schemaName: 'NotificationPreferencesResponse',
-      requestBody: payload,
+      ctx: context,
+      body: payload,
+      requestSchema: updateNotificationPreferencesRequestSchema,
+      schema: notificationPreferencesResponseSchema,
     },
   );
 }

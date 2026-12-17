@@ -1,12 +1,18 @@
 import {
+  apiFetch,
   apiFetchJson,
-  RequestContext,
-  validateRequestSchema,
-} from '@eos/data-access/shared';
+  withQuery,
+  type ApiContext,
+} from '@yeos/data-access/shared';
 import type {
   Automation,
+  AutomationApprovalInboxResponse,
   AutomationCreateRequest,
   AutomationListResponse,
+  AutomationRunApproval,
+  AutomationRunApprovalDecisionRequest,
+  AutomationRun,
+  AutomationRunApprovalListResponse,
   AutomationRunEventPageResponse,
   AutomationRunPageResponse,
   AutomationStatusRequest,
@@ -15,72 +21,64 @@ import type {
   AutomationTriggerListResponse,
   AutomationTriggerUpdateRequest,
   AutomationUpdateRequest,
+  FormSubmissionRequest,
   ManualAutomationInvocationRequest,
+  MemberForm,
+  MemberFormListResponse,
   WebhookTriggerTokenResponse,
 } from './automations.schemas';
 import {
+  automationApprovalInboxResponseSchema,
   automationCreateRequestSchema,
   automationListResponseSchema,
+  automationRunApprovalDecisionRequestSchema,
+  automationRunApprovalListResponseSchema,
+  automationRunApprovalSchema,
   automationRunEventPageResponseSchema,
   automationRunPageResponseSchema,
+  automationRunSchema,
   automationStatusRequestSchema,
   automationTriggerCreatedResponseSchema,
   automationTriggerCreateRequestSchema,
   automationTriggerListResponseSchema,
   automationTriggerUpdateRequestSchema,
   automationUpdateRequestSchema,
+  formSubmissionRequestSchema,
   manualAutomationInvocationRequestSchema,
+  memberFormListResponseSchema,
+  memberFormSchema,
   webhookTriggerTokenResponseSchema,
 } from './automations.schemas';
 
 const baseUrl = `${import.meta.env.VITE_API_URL}/automations`;
 
-const organizationQuery = (organizationId: string, params = '') => {
-  const query = new URLSearchParams({ organizationId });
-  if (params) {
-    new URLSearchParams(params).forEach((value, key) => query.set(key, value));
-  }
-  return `?${query.toString()}`;
-};
+const automationSchema = automationListResponseSchema.shape.data.element;
 
 export async function listAutomations(
   organizationId: string,
   agentId: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<AutomationListResponse> {
   return apiFetchJson(
-    `${baseUrl}${organizationQuery(organizationId, `agent_id=${agentId}`)}`,
+    withQuery(baseUrl, { organizationId, agent_id: agentId }),
     { method: 'GET' },
-    {
-      ...context,
-      responseSchema: automationListResponseSchema,
-      schemaName: 'AutomationListResponse',
-    },
+    { ctx: context, schema: automationListResponseSchema },
   );
 }
 
 export async function createAutomation(
   organizationId: string,
   payload: AutomationCreateRequest,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<Automation> {
-  validateRequestSchema(automationCreateRequestSchema, payload, {
-    url: baseUrl,
-    schemaName: 'AutomationCreateRequest',
-  });
   return apiFetchJson(
-    `${baseUrl}${organizationQuery(organizationId)}`,
+    withQuery(baseUrl, { organizationId }),
+    { method: 'POST' },
     {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    },
-    {
-      ...context,
+      ctx: context,
+      body: payload,
       requestSchema: automationCreateRequestSchema,
-      responseSchema: automationListResponseSchema.shape.data.element,
-      schemaName: 'AutomationResponse',
-      requestBody: payload,
+      schema: automationSchema,
     },
   );
 }
@@ -89,25 +87,16 @@ export async function updateAutomation(
   organizationId: string,
   automationId: string,
   payload: AutomationUpdateRequest,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<Automation> {
-  validateRequestSchema(automationUpdateRequestSchema, payload, {
-    url: `${baseUrl}/${automationId}`,
-    schemaName: 'AutomationUpdateRequest',
-  });
   return apiFetchJson(
-    `${baseUrl}/${automationId}${organizationQuery(organizationId)}`,
+    withQuery(`${baseUrl}/${automationId}`, { organizationId }),
+    { method: 'PATCH' },
     {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    },
-    {
-      ...context,
+      ctx: context,
+      body: payload,
       requestSchema: automationUpdateRequestSchema,
-      responseSchema: automationListResponseSchema.shape.data.element,
-      schemaName: 'AutomationResponse',
-      requestBody: payload,
+      schema: automationSchema,
     },
   );
 }
@@ -116,25 +105,16 @@ export async function setAutomationStatus(
   organizationId: string,
   automationId: string,
   payload: AutomationStatusRequest,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<Automation> {
-  validateRequestSchema(automationStatusRequestSchema, payload, {
-    url: `${baseUrl}/${automationId}/status`,
-    schemaName: 'AutomationStatusRequest',
-  });
   return apiFetchJson(
-    `${baseUrl}/${automationId}/status${organizationQuery(organizationId)}`,
+    withQuery(`${baseUrl}/${automationId}/status`, { organizationId }),
+    { method: 'PATCH' },
     {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    },
-    {
-      ...context,
+      ctx: context,
+      body: payload,
       requestSchema: automationStatusRequestSchema,
-      responseSchema: automationListResponseSchema.shape.data.element,
-      schemaName: 'AutomationResponse',
-      requestBody: payload,
+      schema: automationSchema,
     },
   );
 }
@@ -142,16 +122,12 @@ export async function setAutomationStatus(
 export async function listAutomationTriggers(
   organizationId: string,
   automationId: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<AutomationTriggerListResponse> {
   return apiFetchJson(
-    `${baseUrl}/${automationId}/triggers${organizationQuery(organizationId)}`,
+    withQuery(`${baseUrl}/${automationId}/triggers`, { organizationId }),
     { method: 'GET' },
-    {
-      ...context,
-      responseSchema: automationTriggerListResponseSchema,
-      schemaName: 'AutomationTriggerListResponse',
-    },
+    { ctx: context, schema: automationTriggerListResponseSchema },
   );
 }
 
@@ -159,25 +135,16 @@ export async function createAutomationTrigger(
   organizationId: string,
   automationId: string,
   payload: AutomationTriggerCreateRequest,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<AutomationTriggerCreatedResponse> {
-  validateRequestSchema(automationTriggerCreateRequestSchema, payload, {
-    url: `${baseUrl}/${automationId}/triggers`,
-    schemaName: 'AutomationTriggerCreateRequest',
-  });
   return apiFetchJson(
-    `${baseUrl}/${automationId}/triggers${organizationQuery(organizationId)}`,
+    withQuery(`${baseUrl}/${automationId}/triggers`, { organizationId }),
+    { method: 'POST' },
     {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    },
-    {
-      ...context,
+      ctx: context,
+      body: payload,
       requestSchema: automationTriggerCreateRequestSchema,
-      responseSchema: automationTriggerCreatedResponseSchema,
-      schemaName: 'AutomationTriggerCreatedResponse',
-      requestBody: payload,
+      schema: automationTriggerCreatedResponseSchema,
     },
   );
 }
@@ -187,23 +154,17 @@ export async function updateAutomationTrigger(
   automationId: string,
   triggerId: string,
   payload: AutomationTriggerUpdateRequest,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<void> {
-  validateRequestSchema(automationTriggerUpdateRequestSchema, payload, {
-    url: `${baseUrl}/${automationId}/triggers/${triggerId}`,
-    schemaName: 'AutomationTriggerUpdateRequest',
-  });
-  await apiFetchJson(
-    `${baseUrl}/${automationId}/triggers/${triggerId}${organizationQuery(organizationId)}`,
+  await apiFetch(
+    withQuery(`${baseUrl}/${automationId}/triggers/${triggerId}`, {
+      organizationId,
+    }),
+    { method: 'PATCH' },
     {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    },
-    {
-      ...context,
+      ctx: context,
+      body: payload,
       requestSchema: automationTriggerUpdateRequestSchema,
-      requestBody: payload,
     },
   );
 }
@@ -212,60 +173,63 @@ export async function getWebhookTriggerToken(
   organizationId: string,
   automationId: string,
   triggerId: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<WebhookTriggerTokenResponse> {
   return apiFetchJson(
-    `${baseUrl}/${automationId}/triggers/${triggerId}/webhook-token${organizationQuery(organizationId)}`,
+    withQuery(
+      `${baseUrl}/${automationId}/triggers/${triggerId}/webhook-token`,
+      { organizationId },
+    ),
     { method: 'GET' },
-    {
-      ...context,
-      responseSchema: webhookTriggerTokenResponseSchema,
-      schemaName: 'WebhookTriggerTokenResponse',
-    },
+    { ctx: context, schema: webhookTriggerTokenResponseSchema },
   );
 }
 
 export async function listAutomationRuns(
   organizationId: string,
   agentId: string,
-  { cursor, limit = 50, ...context }: RequestContext & {
-    cursor?: string | null;
-    limit?: number;
-  } = {},
+  { cursor, limit = 50 }: { cursor?: string | null; limit?: number } = {},
+  context?: ApiContext,
 ): Promise<AutomationRunPageResponse> {
-  const params = new URLSearchParams({ agent_id: agentId, limit: String(limit) });
-  if (cursor) params.set('cursor', cursor);
   return apiFetchJson(
-    `${baseUrl}/runs${organizationQuery(organizationId, params.toString())}`,
+    withQuery(`${baseUrl}/runs`, {
+      organizationId,
+      agent_id: agentId,
+      limit,
+      cursor: cursor || undefined,
+    }),
     { method: 'GET' },
-    {
-      ...context,
-      responseSchema: automationRunPageResponseSchema,
-      schemaName: 'AutomationRunPageResponse',
-    },
+    { ctx: context, schema: automationRunPageResponseSchema },
+  );
+}
+
+/** One run, from any of the organization's automations. */
+export async function getAutomationRun(
+  organizationId: string,
+  runId: string,
+  context?: ApiContext,
+): Promise<AutomationRun> {
+  return apiFetchJson(
+    withQuery(`${baseUrl}/runs/${runId}`, { organizationId }),
+    { method: 'GET' },
+    { ctx: context, schema: automationRunSchema },
   );
 }
 
 export async function listAutomationRunEvents(
   organizationId: string,
   runId: string,
-  { afterId, limit = 100, ...context }: RequestContext & {
-    afterId?: number | null;
-    limit?: number;
-  } = {},
+  { afterId, limit = 100 }: { afterId?: number | null; limit?: number } = {},
+  context?: ApiContext,
 ): Promise<AutomationRunEventPageResponse> {
-  const params = new URLSearchParams({ limit: String(limit) });
-  if (afterId !== undefined && afterId !== null) {
-    params.set('after_id', String(afterId));
-  }
   return apiFetchJson(
-    `${baseUrl}/runs/${runId}/events${organizationQuery(organizationId, params.toString())}`,
+    withQuery(`${baseUrl}/runs/${runId}/events`, {
+      organizationId,
+      limit,
+      after_id: afterId,
+    }),
     { method: 'GET' },
-    {
-      ...context,
-      responseSchema: automationRunEventPageResponseSchema,
-      schemaName: 'AutomationRunEventPageResponse',
-    },
+    { ctx: context, schema: automationRunEventPageResponseSchema },
   );
 }
 
@@ -274,28 +238,131 @@ export async function invokeAutomationManually(
   automationId: string,
   idempotencyKey: string,
   payload: ManualAutomationInvocationRequest = {},
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<AutomationRunPageResponse['data'][number]> {
-  validateRequestSchema(manualAutomationInvocationRequestSchema, payload, {
-    url: `${baseUrl}/${automationId}/runs`,
-    schemaName: 'ManualAutomationInvocationRequest',
-  });
   return apiFetchJson(
-    `${baseUrl}/${automationId}/runs${organizationQuery(organizationId)}`,
+    withQuery(`${baseUrl}/${automationId}/runs`, { organizationId }),
+    { method: 'POST', headers: { 'Idempotency-Key': idempotencyKey } },
     {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Idempotency-Key': idempotencyKey,
-      },
-      body: JSON.stringify(payload),
-    },
-    {
-      ...context,
+      ctx: context,
+      body: payload,
       requestSchema: manualAutomationInvocationRequestSchema,
-      responseSchema: automationRunPageResponseSchema.shape.data.element,
-      schemaName: 'AutomationRunResponse',
-      requestBody: payload,
+      schema: automationRunPageResponseSchema.shape.data.element,
+    },
+  );
+}
+
+/** Pending approvals of paused automation runs in one conversation. */
+export async function listPendingConversationApprovals(
+  organizationId: string,
+  conversationId: string,
+  context?: ApiContext,
+): Promise<AutomationRunApprovalListResponse> {
+  return apiFetchJson(
+    withQuery(`${baseUrl}/approvals`, {
+      organizationId,
+      conversation_id: conversationId,
+    }),
+    { method: 'GET' },
+    { ctx: context, schema: automationRunApprovalListResponseSchema },
+  );
+}
+
+/** Pending approvals across the organization that the caller may see. */
+export async function listApprovalInbox(
+  organizationId: string,
+  { limit = 50 }: { limit?: number } = {},
+  context?: ApiContext,
+): Promise<AutomationApprovalInboxResponse> {
+  return apiFetchJson(
+    withQuery(`${baseUrl}/approvals/inbox`, { organizationId, limit }),
+    { method: 'GET' },
+    { ctx: context, schema: automationApprovalInboxResponseSchema },
+  );
+}
+
+export async function decideAutomationRunApproval(
+  organizationId: string,
+  runId: string,
+  approvalId: string,
+  payload: AutomationRunApprovalDecisionRequest,
+  context?: ApiContext,
+): Promise<AutomationRunApproval> {
+  return apiFetchJson(
+    withQuery(`${baseUrl}/runs/${runId}/approvals/${approvalId}/decision`, {
+      organizationId,
+    }),
+    { method: 'POST' },
+    {
+      ctx: context,
+      body: payload,
+      requestSchema: automationRunApprovalDecisionRequestSchema,
+      schema: automationRunApprovalSchema,
+    },
+  );
+}
+
+/**
+ * Starts a finished run again with its original trigger input. Only failed,
+ * cancelled and completed runs can be run again.
+ */
+export async function rerunAutomationRun(
+  organizationId: string,
+  runId: string,
+  idempotencyKey: string,
+  context?: ApiContext,
+): Promise<AutomationRunPageResponse['data'][number]> {
+  return apiFetchJson(
+    withQuery(`${baseUrl}/runs/${runId}/rerun`, { organizationId }),
+    { method: 'POST', headers: { 'Idempotency-Key': idempotencyKey } },
+    {
+      ctx: context,
+      schema: automationRunPageResponseSchema.shape.data.element,
+    },
+  );
+}
+
+/** Active forms the caller may submit, optionally of one agent. */
+export async function listMemberForms(
+  organizationId: string,
+  { agentId }: { agentId?: string } = {},
+  context?: ApiContext,
+): Promise<MemberFormListResponse> {
+  return apiFetchJson(
+    withQuery(`${baseUrl}/forms`, { organizationId, agent_id: agentId }),
+    { method: 'GET' },
+    { ctx: context, schema: memberFormListResponseSchema },
+  );
+}
+
+export async function getMemberForm(
+  organizationId: string,
+  triggerId: string,
+  context?: ApiContext,
+): Promise<MemberForm> {
+  return apiFetchJson(
+    withQuery(`${baseUrl}/forms/${triggerId}`, { organizationId }),
+    { method: 'GET' },
+    { ctx: context, schema: memberFormSchema },
+  );
+}
+
+/** Submits a form; the run it starts acts as the caller. */
+export async function submitMemberForm(
+  organizationId: string,
+  triggerId: string,
+  idempotencyKey: string,
+  payload: FormSubmissionRequest,
+  context?: ApiContext,
+): Promise<AutomationRunPageResponse['data'][number]> {
+  return apiFetchJson(
+    withQuery(`${baseUrl}/forms/${triggerId}/submit`, { organizationId }),
+    { method: 'POST', headers: { 'Idempotency-Key': idempotencyKey } },
+    {
+      ctx: context,
+      body: payload,
+      requestSchema: formSubmissionRequestSchema,
+      schema: automationRunPageResponseSchema.shape.data.element,
     },
   );
 }

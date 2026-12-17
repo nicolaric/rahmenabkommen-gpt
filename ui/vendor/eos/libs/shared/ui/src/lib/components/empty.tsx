@@ -1,4 +1,4 @@
-import { cn } from '@eos/utils';
+import { cn } from '@yeos/utils';
 import { cva, type VariantProps } from 'class-variance-authority';
 import * as React from 'react';
 

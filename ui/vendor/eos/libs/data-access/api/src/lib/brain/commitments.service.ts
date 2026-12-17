@@ -1,28 +1,41 @@
 import {
+  apiFetch,
   apiFetchJson,
-  type RequestContext,
-  validateRequestSchema,
-} from '@eos/data-access/shared';
-import type { z } from 'zod';
+  withQuery,
+  type ApiContext,
+} from '@yeos/data-access/shared';
 import {
-  commitmentCategoryCreateRequestSchema,
-  commitmentCategoryListSchema,
-  commitmentCategorySchema,
-  commitmentCategoryUpdateRequestSchema,
+  commitmentActivityEntrySchema,
+  commitmentActivityListSchema,
+  commitmentCommentRequestSchema,
   commitmentCreateRequestSchema,
+  commitmentLabelCreateRequestSchema,
+  commitmentLabelListSchema,
+  commitmentLabelSchema,
+  commitmentLabelUpdateRequestSchema,
   commitmentListSchema,
   commitmentSchema,
   commitmentStatusRequestSchema,
   commitmentUpdateRequestSchema,
+  descriptionAssistRequestSchema,
+  descriptionAssistResponseSchema,
   type Commitment,
-  type CommitmentCategory,
-  type CommitmentCategoryCreateRequest,
-  type CommitmentCategoryUpdateRequest,
+  type CommitmentActivityEntry,
+  type CommitmentActivityList,
+  type CommitmentCommentRequest,
   type CommitmentCreateRequest,
+  type CommitmentLabel,
+  type CommitmentLabelCreateRequest,
+  type CommitmentLabelUpdateRequest,
   type CommitmentList,
+  type CommitmentPriority,
+  type CommitmentSort,
   type CommitmentStatus,
   type CommitmentStatusRequest,
   type CommitmentUpdateRequest,
+  type DescriptionAssistRequest,
+  type DescriptionAssistResponse,
+  type TriageField,
 } from './commitments.schemas';
 
 const baseUrl = `${import.meta.env.VITE_API_URL}/brain`;
@@ -30,11 +43,14 @@ const baseUrl = `${import.meta.env.VITE_API_URL}/brain`;
 export interface CommitmentListFilters {
   workspaceId?: string;
   initiativeId?: string;
-  categoryId?: string;
+  /** Matches tasks that carry any of these labels. */
+  labelIds?: string[];
   withoutInitiative?: boolean;
   ownerIdentityId?: string;
   mine?: boolean;
   statuses?: CommitmentStatus[];
+  priorities?: CommitmentPriority[];
+  sort?: CommitmentSort;
   limit?: number;
 }
 
@@ -46,65 +62,89 @@ export const commitmentsQueryKey = (
 export const commitmentsRootQueryKey = (organizationId: string) =>
   ['brain-commitments', organizationId] as const;
 
-export const commitmentCategoriesQueryKey = (
+/** One task, looked up by its per-organization number. */
+export const commitmentByNumberQueryKey = (
+  organizationId: string,
+  number: number,
+) => ['brain-commitment', organizationId, 'number', number] as const;
+
+export const commitmentDetailRootQueryKey = (organizationId: string) =>
+  ['brain-commitment', organizationId] as const;
+
+export const commitmentActivityQueryKey = (
+  organizationId: string,
+  commitmentId: string,
+) => ['brain-commitment-activity', organizationId, commitmentId] as const;
+
+export const commitmentLabelsQueryKey = (
   organizationId: string,
   includeArchived = false,
-) => ['brain-commitment-categories', organizationId, includeArchived] as const;
+) => ['brain-commitment-labels', organizationId, includeArchived] as const;
 
-function sendJson(
-  url: string,
-  method: 'POST' | 'PATCH',
-  payload: unknown,
-  requestSchema: z.ZodTypeAny,
-  schemaName: string,
-) {
-  validateRequestSchema(requestSchema, payload, { url, schemaName });
-  return {
-    method,
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  };
-}
+export const commitmentLabelsRootQueryKey = (organizationId: string) =>
+  ['brain-commitment-labels', organizationId] as const;
+
+const commitmentUrl = (
+  organizationId: string,
+  commitmentId: string,
+  path = '',
+) =>
+  withQuery(`${baseUrl}/commitments/${commitmentId}${path}`, {
+    organizationId,
+  });
 
 export async function listCommitments(
   organizationId: string,
   filters: CommitmentListFilters = {},
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<CommitmentList> {
-  const params = new URLSearchParams({ organizationId });
-  if (filters.workspaceId) params.set('workspace_id', filters.workspaceId);
-  if (filters.initiativeId) params.set('initiative_id', filters.initiativeId);
-  if (filters.categoryId) params.set('category_id', filters.categoryId);
-  if (filters.withoutInitiative) params.set('without_initiative', 'true');
-  if (filters.ownerIdentityId) {
-    params.set('owner_identity_id', filters.ownerIdentityId);
-  }
-  if (filters.mine) params.set('mine', 'true');
-  for (const status of filters.statuses ?? []) params.append('status', status);
-  if (filters.limit) params.set('limit', String(filters.limit));
   return apiFetchJson(
-    `${baseUrl}/commitments?${params.toString()}`,
+    withQuery(`${baseUrl}/commitments`, {
+      organizationId,
+      workspace_id: filters.workspaceId || undefined,
+      initiative_id: filters.initiativeId || undefined,
+      label_id: filters.labelIds,
+      without_initiative: filters.withoutInitiative || undefined,
+      owner_identity_id: filters.ownerIdentityId || undefined,
+      mine: filters.mine || undefined,
+      status: filters.statuses,
+      priority: filters.priorities,
+      sort: filters.sort || undefined,
+      limit: filters.limit || undefined,
+    }),
     { method: 'GET' },
-    { ...context, responseSchema: commitmentListSchema },
+    { ctx: context, schema: commitmentListSchema },
+  );
+}
+
+/** The task with this number in the organization (`#142` → 142). */
+export async function getCommitmentByNumber(
+  organizationId: string,
+  number: number,
+  context?: ApiContext,
+): Promise<Commitment> {
+  return apiFetchJson(
+    withQuery(`${baseUrl}/commitments/by-number/${number}`, { organizationId }),
+    { method: 'GET' },
+    { ctx: context, schema: commitmentSchema },
   );
 }
 
 export async function createCommitment(
   organizationId: string,
   payload: CommitmentCreateRequest,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<Commitment> {
-  const url = `${baseUrl}/commitments?organizationId=${organizationId}`;
+  const url = withQuery(`${baseUrl}/commitments`, { organizationId });
   return apiFetchJson(
     url,
-    sendJson(
-      url,
-      'POST',
-      payload,
-      commitmentCreateRequestSchema,
-      'CommitmentCreateRequest',
-    ),
-    { ...context, responseSchema: commitmentSchema },
+    { method: 'POST' },
+    {
+      ctx: context,
+      body: payload,
+      requestSchema: commitmentCreateRequestSchema,
+      schema: commitmentSchema,
+    },
   );
 }
 
@@ -112,19 +152,18 @@ export async function updateCommitment(
   organizationId: string,
   commitmentId: string,
   payload: CommitmentUpdateRequest,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<Commitment> {
-  const url = `${baseUrl}/commitments/${commitmentId}?organizationId=${organizationId}`;
+  const url = commitmentUrl(organizationId, commitmentId);
   return apiFetchJson(
     url,
-    sendJson(
-      url,
-      'PATCH',
-      payload,
-      commitmentUpdateRequestSchema,
-      'CommitmentUpdateRequest',
-    ),
-    { ...context, responseSchema: commitmentSchema },
+    { method: 'PATCH' },
+    {
+      ctx: context,
+      body: payload,
+      requestSchema: commitmentUpdateRequestSchema,
+      schema: commitmentSchema,
+    },
   );
 }
 
@@ -132,72 +171,200 @@ export async function changeCommitmentStatus(
   organizationId: string,
   commitmentId: string,
   payload: CommitmentStatusRequest,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<Commitment> {
-  const url = `${baseUrl}/commitments/${commitmentId}/status?organizationId=${organizationId}`;
+  const url = commitmentUrl(organizationId, commitmentId, '/status');
   return apiFetchJson(
     url,
-    sendJson(
-      url,
-      'POST',
-      payload,
-      commitmentStatusRequestSchema,
-      'CommitmentStatusRequest',
-    ),
-    { ...context, responseSchema: commitmentSchema },
+    { method: 'POST' },
+    {
+      ctx: context,
+      body: payload,
+      requestSchema: commitmentStatusRequestSchema,
+      schema: commitmentSchema,
+    },
   );
 }
 
-export async function listCommitmentCategories(
+/** One page (50 entries, oldest first) of a task's events and comments. */
+export async function listCommitmentActivity(
+  organizationId: string,
+  commitmentId: string,
+  cursor?: string | null,
+  context?: ApiContext,
+): Promise<CommitmentActivityList> {
+  return apiFetchJson(
+    withQuery(`${baseUrl}/commitments/${commitmentId}/activity`, {
+      organizationId,
+      cursor: cursor || undefined,
+    }),
+    { method: 'GET' },
+    { ctx: context, schema: commitmentActivityListSchema },
+  );
+}
+
+export async function createCommitmentComment(
+  organizationId: string,
+  commitmentId: string,
+  payload: CommitmentCommentRequest,
+  context?: ApiContext,
+): Promise<CommitmentActivityEntry> {
+  const url = commitmentUrl(organizationId, commitmentId, '/comments');
+  return apiFetchJson(
+    url,
+    { method: 'POST' },
+    {
+      ctx: context,
+      body: payload,
+      requestSchema: commitmentCommentRequestSchema,
+      schema: commitmentActivityEntrySchema,
+    },
+  );
+}
+
+export async function updateCommitmentComment(
+  organizationId: string,
+  commitmentId: string,
+  commentId: string,
+  payload: CommitmentCommentRequest,
+  context?: ApiContext,
+): Promise<CommitmentActivityEntry> {
+  const url = commitmentUrl(
+    organizationId,
+    commitmentId,
+    `/comments/${commentId}`,
+  );
+  return apiFetchJson(
+    url,
+    { method: 'PATCH' },
+    {
+      ctx: context,
+      body: payload,
+      requestSchema: commitmentCommentRequestSchema,
+      schema: commitmentActivityEntrySchema,
+    },
+  );
+}
+
+export async function deleteCommitmentComment(
+  organizationId: string,
+  commitmentId: string,
+  commentId: string,
+  context?: ApiContext,
+): Promise<void> {
+  await apiFetch(
+    commitmentUrl(organizationId, commitmentId, `/comments/${commentId}`),
+    { method: 'DELETE' },
+    { ctx: context },
+  );
+}
+
+/**
+ * Ask AI for a better description. Nothing is saved: accepting the proposal
+ * is a normal update with `ai_assisted: true`. A 503 means "try again".
+ */
+export async function improveCommitmentDescription(
+  organizationId: string,
+  commitmentId: string,
+  payload: DescriptionAssistRequest = {},
+  context?: ApiContext,
+): Promise<DescriptionAssistResponse> {
+  const url = commitmentUrl(organizationId, commitmentId, '/ai/description');
+  return apiFetchJson(
+    url,
+    { method: 'POST' },
+    {
+      ctx: context,
+      body: payload,
+      requestSchema: descriptionAssistRequestSchema,
+      schema: descriptionAssistResponseSchema,
+    },
+  );
+}
+
+/** Run triage again; pending suggestions are replaced, accepted ones kept. */
+export async function runCommitmentTriage(
+  organizationId: string,
+  commitmentId: string,
+  context?: ApiContext,
+): Promise<Commitment> {
+  return apiFetchJson(
+    commitmentUrl(organizationId, commitmentId, '/ai/triage'),
+    { method: 'POST' },
+    { ctx: context, schema: commitmentSchema },
+  );
+}
+
+export async function decideCommitmentTriage(
+  organizationId: string,
+  commitmentId: string,
+  field: TriageField,
+  decision: 'accept' | 'dismiss',
+  context?: ApiContext,
+): Promise<Commitment> {
+  return apiFetchJson(
+    commitmentUrl(
+      organizationId,
+      commitmentId,
+      `/ai/triage/${field}/${decision}`,
+    ),
+    { method: 'POST' },
+    { ctx: context, schema: commitmentSchema },
+  );
+}
+
+export async function listCommitmentLabels(
   organizationId: string,
   options: { includeArchived?: boolean } = {},
-  context?: RequestContext,
-): Promise<CommitmentCategory[]> {
-  const params = new URLSearchParams({ organizationId });
-  if (options.includeArchived) params.set('include_archived', 'true');
-  const result = await apiFetchJson<{ data: CommitmentCategory[] }>(
-    `${baseUrl}/commitment-categories?${params.toString()}`,
+  context?: ApiContext,
+): Promise<CommitmentLabel[]> {
+  const result = await apiFetchJson<{ data: CommitmentLabel[] }>(
+    withQuery(`${baseUrl}/commitment-labels`, {
+      organizationId,
+      include_archived: options.includeArchived || undefined,
+    }),
     { method: 'GET' },
-    { ...context, responseSchema: commitmentCategoryListSchema },
+    { ctx: context, schema: commitmentLabelListSchema },
   );
   return result.data;
 }
 
-export async function createCommitmentCategory(
+/** Any member can create a label; renaming and archiving is for admins. */
+export async function createCommitmentLabel(
   organizationId: string,
-  payload: CommitmentCategoryCreateRequest,
-  context?: RequestContext,
-): Promise<CommitmentCategory> {
-  const url = `${baseUrl}/commitment-categories?organizationId=${organizationId}`;
+  payload: CommitmentLabelCreateRequest,
+  context?: ApiContext,
+): Promise<CommitmentLabel> {
+  const url = withQuery(`${baseUrl}/commitment-labels`, { organizationId });
   return apiFetchJson(
     url,
-    sendJson(
-      url,
-      'POST',
-      payload,
-      commitmentCategoryCreateRequestSchema,
-      'CommitmentCategoryCreateRequest',
-    ),
-    { ...context, responseSchema: commitmentCategorySchema },
+    { method: 'POST' },
+    {
+      ctx: context,
+      body: payload,
+      requestSchema: commitmentLabelCreateRequestSchema,
+      schema: commitmentLabelSchema,
+    },
   );
 }
 
-export async function updateCommitmentCategory(
+export async function updateCommitmentLabel(
   organizationId: string,
-  categoryId: string,
-  payload: CommitmentCategoryUpdateRequest,
-  context?: RequestContext,
-): Promise<CommitmentCategory> {
-  const url = `${baseUrl}/commitment-categories/${categoryId}?organizationId=${organizationId}`;
+  labelId: string,
+  payload: CommitmentLabelUpdateRequest,
+  context?: ApiContext,
+): Promise<CommitmentLabel> {
+  const url = withQuery(`${baseUrl}/commitment-labels/${labelId}`, {
+    organizationId,
+  });
   return apiFetchJson(
     url,
-    sendJson(
-      url,
-      'PATCH',
-      payload,
-      commitmentCategoryUpdateRequestSchema,
-      'CommitmentCategoryUpdateRequest',
-    ),
-    { ...context, responseSchema: commitmentCategorySchema },
+    { method: 'PATCH' },
+    {
+      ctx: context,
+      body: payload,
+      requestSchema: commitmentLabelUpdateRequestSchema,
+      schema: commitmentLabelSchema,
+    },
   );
 }

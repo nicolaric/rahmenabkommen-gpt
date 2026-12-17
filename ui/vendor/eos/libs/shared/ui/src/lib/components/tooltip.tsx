@@ -1,5 +1,5 @@
 import { Tooltip as TooltipPrimitive } from '@base-ui/react/tooltip';
-import { cn } from '@eos/utils';
+import { cn } from '@yeos/utils';
 import * as React from 'react';
 
 type WithAsChild<T> = T & { asChild?: boolean };
@@ -105,7 +105,12 @@ function TooltipContent({
                     {...props}
                 >
                     {children}
-                    <TooltipPrimitive.Arrow className="bg-slate-950 fill-foreground z-50 size-2.5 rotate-45 rounded-[2px] data-[side=top]:translate-y-0 data-[side=bottom]:translate-y-[calc(-50%_-_2px)] data-[side=left]:translate-x-[calc(50%_+_2px)] data-[side=right]:translate-x-[calc(-50%_-_2px)] dark:bg-slate-50" />
+                    {/*
+                      Base UI only places the arrow along the popup edge (the
+                      cross axis); pushing it out past that edge is up to us,
+                      or it renders inside the popup on top of the text.
+                    */}
+                    <TooltipPrimitive.Arrow className="bg-slate-950 z-50 size-2.5 rotate-45 rounded-[2px] data-[side=top]:-bottom-1 data-[side=bottom]:-top-1 data-[side=left]:-right-1 data-[side=right]:-left-1 dark:bg-slate-50" />
                 </TooltipPrimitive.Popup>
             </TooltipPrimitive.Positioner>
         </TooltipPrimitive.Portal>

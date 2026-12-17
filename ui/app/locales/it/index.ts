@@ -1,10 +1,10 @@
 import type { ResourceLanguage } from 'i18next';
 import common from './common';
-import conversation from './conversation';
+import chatKit from './chat-kit';
 import help from './help';
 
 export default {
   common,
-  conversation,
+  chatKit,
   help,
 } satisfies ResourceLanguage;

@@ -1,7 +1,8 @@
 import { mergeProps } from '@base-ui/react/merge-props';
 import { useRender } from '@base-ui/react/use-render';
-import { cn } from '@eos/utils';
+import { cn } from '@yeos/utils';
 import { ChevronRightIcon, EllipsisIcon } from 'lucide-react';
+import { Link, useInRouterContext } from 'react-router';
 import * as React from 'react';
 
 const Breadcrumb = React.forwardRef<
@@ -42,24 +43,38 @@ BreadcrumbItem.displayName = 'BreadcrumbItem';
 const BreadcrumbLink = React.forwardRef<
     HTMLAnchorElement,
     useRender.ComponentProps<'a'> & { asChild?: boolean }
->(({ asChild, render, children, className, ...props }, ref) => {
+>(({ asChild, render, children, className, href, ...props }, ref) => {
     const child = asChild ? React.Children.only(children) : undefined;
+    const inRouter = useInRouterContext();
+    const linkClassName = cn(
+        'transition-colors hover:text-slate-950 dark:hover:text-slate-50',
+        className,
+    );
 
-    return useRender({
+    // Hooks must run on every render, so the generic element is built before
+    // the router branch decides whether to use it.
+    const element = useRender({
         defaultTagName: 'a',
         render: asChild && React.isValidElement(child) ? child : render,
         ref,
         props: mergeProps<'a'>(
             {
-                className: cn(
-                    'transition-colors hover:text-slate-950 dark:hover:text-slate-50',
-                    className,
-                ),
+                className: linkClassName,
                 children: asChild ? undefined : children,
             } as React.ComponentProps<'a'>,
-            props,
+            { ...props, href },
         ),
     });
+
+    if (inRouter && !asChild && !render && typeof href === 'string') {
+        return (
+            <Link ref={ref} to={href} className={linkClassName} {...props}>
+                {children}
+            </Link>
+        );
+    }
+
+    return element;
 });
 BreadcrumbLink.displayName = 'BreadcrumbLink';
 

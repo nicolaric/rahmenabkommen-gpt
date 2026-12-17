@@ -1,5 +1,5 @@
 /* App-specific styles on top of the vendored yeos stylesheet
-   (@eos/shared/styles/default.css, imported in root.tsx). */
+   (@yeos/shared/styles/default.css, imported in root.tsx). */
 
 /* Mobile Safari collapses the browser chrome reliably only when the document
    itself scrolls. On phones, keep page-level app content in the document flow

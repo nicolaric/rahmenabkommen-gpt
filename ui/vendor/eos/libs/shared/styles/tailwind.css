@@ -1,16 +1,36 @@
 /* @import "tailwindcss"; */
 @import 'tailwindcss';
 
-@source "../../../libs/app-ui/external-tools";
-@source "../../../libs/app-ui/shared";
-@source "../../../libs/app-ui/users";
+@source "../../../libs/app-ui/feature-admin";
+@source "../../../libs/app-ui/feature-agents";
+@source "../../../libs/app-ui/feature-brain";
+@source "../../../libs/app-ui/feature-conversations";
+@source "../../../libs/app-ui/feature-documents";
+@source "../../../libs/app-ui/feature-initiatives";
+@source "../../../libs/app-ui/feature-recording";
+@source "../../../libs/app-ui/feature-settings";
+@source "../../../libs/app-ui/feature-tools";
+@source "../../../libs/app-ui/feature-users";
+@source "../../../libs/app-ui/server";
+@source "../../../libs/app-ui/shell";
+@source "../../../libs/app-ui/ui";
+@source "../../../libs/app-ui/util";
 @source "../../../libs/auth-ui/shared";
+@source "../../../libs/chat-ui/api-proxy";
+@source "../../../libs/chat-ui/data-access";
+@source "../../../libs/chat-ui/feature-account";
+@source "../../../libs/chat-ui/feature-chat";
+@source "../../../libs/chat-ui/feature-shared-chat";
 @source "../../../libs/data-access/api";
 @source "../../../libs/data-access/shared";
 @source "../../../libs/shared/auth/hydra-server";
+@source "../../../libs/shared/auth/return-to";
+@source "../../../libs/shared/chat-kit";
+@source "../../../libs/shared/i18n-testing";
 @source "../../../libs/shared/styles";
 @source "../../../libs/shared/theme";
 @source "../../../libs/shared/ui";
+@source "../../../libs/siworks-ui/feature-account";
 @source "../../../libs/utils";
 
 @plugin "@tailwindcss/typography";
@@ -183,7 +203,7 @@
   ::before,
   ::backdrop,
   ::file-selector-button {
-    border-color: var(--color-gray-200, currentColor);
+    border-color: var(--border, currentColor);
   }
 }
 

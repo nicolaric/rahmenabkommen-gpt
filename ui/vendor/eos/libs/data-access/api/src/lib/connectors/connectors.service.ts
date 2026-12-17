@@ -1,9 +1,9 @@
 import {
   apiFetch,
   apiFetchJson,
-  RequestContext,
-  validateRequestSchema,
-} from '@eos/data-access/shared';
+  withQuery,
+  type ApiContext,
+} from '@yeos/data-access/shared';
 import {
   connectorArchiveResponseSchema,
   connectorAuthorizationUrlSchema,
@@ -37,123 +37,64 @@ import {
 
 const baseUrl = `${import.meta.env.VITE_API_URL}/connectors`;
 
-const url = (
-  path: string,
-  organizationId: string,
-  params?: Record<string, string | string[] | undefined>,
-) => {
-  const query = new URLSearchParams({ organizationId });
-  for (const [key, value] of Object.entries(params ?? {})) {
-    for (const entry of Array.isArray(value) ? value : [value]) {
-      if (entry !== undefined && entry !== '') query.append(key, entry);
-    }
-  }
-  return `${baseUrl}${path}?${query.toString()}`;
-};
-
 const segment = encodeURIComponent;
-
-async function expectNoContent(
-  response: Response,
-  action: string,
-): Promise<void> {
-  if (!response.ok) {
-    const error = new Error(
-      `${action} failed: HTTP ${response.status}`,
-    ) as Error & {
-      status?: number;
-    };
-    error.status = response.status;
-    throw error;
-  }
-}
-
-// ── Microsoft 365 connection ─────────────────────────
 
 export async function getMicrosoftConnectorStatus(
   organizationId: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<MicrosoftConnectorStatus> {
   return apiFetchJson(
-    url('/microsoft/status', organizationId),
+    withQuery(`${baseUrl}/microsoft/status`, { organizationId }),
     { method: 'GET' },
-    {
-      ...context,
-      responseSchema: microsoftConnectorStatusSchema,
-      schemaName: 'MicrosoftConnectorStatus',
-    },
+    { ctx: context, schema: microsoftConnectorStatusSchema },
   );
 }
 
 export async function startMicrosoftConnectorConsent(
   organizationId: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<ConnectorAuthorizationUrl> {
   return apiFetchJson(
-    url('/microsoft/consent', organizationId),
+    withQuery(`${baseUrl}/microsoft/consent`, { organizationId }),
     { method: 'GET' },
-    {
-      ...context,
-      responseSchema: connectorAuthorizationUrlSchema,
-      schemaName: 'ConnectorAuthorizationUrl',
-    },
+    { ctx: context, schema: connectorAuthorizationUrlSchema },
   );
 }
 
 export async function startMicrosoftConnectorSetup(
   organizationId: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<ConnectorAuthorizationUrl> {
   return apiFetchJson(
-    url('/microsoft/setup', organizationId),
+    withQuery(`${baseUrl}/microsoft/setup`, { organizationId }),
     { method: 'GET' },
-    {
-      ...context,
-      responseSchema: connectorAuthorizationUrlSchema,
-      schemaName: 'ConnectorAuthorizationUrl',
-    },
+    { ctx: context, schema: connectorAuthorizationUrlSchema },
   );
-}
-
-export async function endMicrosoftConnectorSetup(
-  organizationId: string,
-  context?: RequestContext,
-): Promise<void> {
-  const response = await apiFetch(
-    url('/microsoft/setup', organizationId),
-    { method: 'DELETE' },
-    context,
-  );
-  await expectNoContent(response, 'End setup session');
 }
 
 export async function disconnectMicrosoftConnector(
   organizationId: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<void> {
-  const response = await apiFetch(
-    url('/microsoft/disconnect', organizationId),
+  await apiFetch(
+    withQuery(`${baseUrl}/microsoft/disconnect`, { organizationId }),
     { method: 'POST' },
-    context,
+    { ctx: context },
   );
-  await expectNoContent(response, 'Disconnect Microsoft 365');
 }
-
-// ── Site selection ───────────────────────────────────
 
 export async function searchConnectorSites(
   organizationId: string,
   search: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<ConnectorSite[]> {
   const response = await apiFetchJson<{ data: ConnectorSite[] }>(
-    url('/microsoft/sites', organizationId, { search }),
+    withQuery(`${baseUrl}/microsoft/sites`, {
+      organizationId,
+      search,
+    }),
     { method: 'GET' },
-    {
-      ...context,
-      responseSchema: connectorSiteListSchema,
-      schemaName: 'ConnectorSiteList',
-    },
+    { ctx: context, schema: connectorSiteListSchema },
   );
   return response.data;
 }
@@ -161,31 +102,26 @@ export async function searchConnectorSites(
 export async function resolveConnectorSite(
   organizationId: string,
   siteUrl: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<ConnectorSite> {
   return apiFetchJson<ConnectorSite>(
-    url('/microsoft/sites/resolve', organizationId, { url: siteUrl }),
+    withQuery(`${baseUrl}/microsoft/sites/resolve`, {
+      organizationId,
+      url: siteUrl,
+    }),
     { method: 'GET' },
-    {
-      ...context,
-      responseSchema: connectorSiteSchema,
-      schemaName: 'ConnectorSite',
-    },
+    { ctx: context, schema: connectorSiteSchema },
   );
 }
 
 export async function listConnectorTeams(
   organizationId: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<ConnectorTeam[]> {
   const response = await apiFetchJson<{ data: ConnectorTeam[] }>(
-    url('/microsoft/teams', organizationId),
+    withQuery(`${baseUrl}/microsoft/teams`, { organizationId }),
     { method: 'GET' },
-    {
-      ...context,
-      responseSchema: connectorTeamListSchema,
-      schemaName: 'ConnectorTeamList',
-    },
+    { ctx: context, schema: connectorTeamListSchema },
   );
   return response.data;
 }
@@ -193,48 +129,40 @@ export async function listConnectorTeams(
 export async function listConnectorTeamLocations(
   organizationId: string,
   teamId: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<ConnectorTeamLocation[]> {
   const response = await apiFetchJson<{ data: ConnectorTeamLocation[] }>(
-    url(`/microsoft/teams/${segment(teamId)}/locations`, organizationId),
+    withQuery(`${baseUrl}/microsoft/teams/${segment(teamId)}/locations`, {
+      organizationId,
+    }),
     { method: 'GET' },
-    {
-      ...context,
-      responseSchema: connectorTeamLocationListSchema,
-      schemaName: 'ConnectorTeamLocationList',
-    },
+    { ctx: context, schema: connectorTeamLocationListSchema },
   );
   return response.data;
 }
 
 export async function getMyConnectorOneDrive(
   organizationId: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<ConnectorOneDrive> {
   return apiFetchJson<ConnectorOneDrive>(
-    url('/microsoft/onedrive', organizationId),
+    withQuery(`${baseUrl}/microsoft/onedrive`, { organizationId }),
     { method: 'GET' },
-    {
-      ...context,
-      responseSchema: connectorOneDriveSchema,
-      schemaName: 'ConnectorOneDrive',
-    },
+    { ctx: context, schema: connectorOneDriveSchema },
   );
 }
 
 export async function listConnectorDrives(
   organizationId: string,
   siteId: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<ConnectorDrive[]> {
   const response = await apiFetchJson<{ data: ConnectorDrive[] }>(
-    url(`/microsoft/sites/${segment(siteId)}/drives`, organizationId),
+    withQuery(`${baseUrl}/microsoft/sites/${segment(siteId)}/drives`, {
+      organizationId,
+    }),
     { method: 'GET' },
-    {
-      ...context,
-      responseSchema: connectorDriveListSchema,
-      schemaName: 'ConnectorDriveList',
-    },
+    { ctx: context, schema: connectorDriveListSchema },
   );
   return response.data;
 }
@@ -243,39 +171,31 @@ export async function listConnectorFolders(
   organizationId: string,
   driveId: string,
   itemId: string | null,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<ConnectorFolder[]> {
   const response = await apiFetchJson<{ data: ConnectorFolder[] }>(
-    url(`/microsoft/drives/${segment(driveId)}/folders`, organizationId, {
+    withQuery(`${baseUrl}/microsoft/drives/${segment(driveId)}/folders`, {
+      organizationId,
       itemId: itemId ?? undefined,
     }),
     { method: 'GET' },
-    {
-      ...context,
-      responseSchema: connectorFolderListSchema,
-      schemaName: 'ConnectorFolderList',
-    },
+    { ctx: context, schema: connectorFolderListSchema },
   );
   return response.data;
 }
 
-// ── Sources ──────────────────────────────────────────
-
 export async function listConnectorSources(
   organizationId: string,
   options: { workspaceId?: string } = {},
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<ConnectorSource[]> {
   const response = await apiFetchJson<{ data: ConnectorSource[] }>(
-    url('/sources', organizationId, {
+    withQuery(`${baseUrl}/sources`, {
+      organizationId,
       targetWorkspaceId: options.workspaceId,
     }),
     { method: 'GET' },
-    {
-      ...context,
-      responseSchema: connectorSourceListSchema,
-      schemaName: 'ConnectorSourceList',
-    },
+    { ctx: context, schema: connectorSourceListSchema },
   );
   return response.data;
 }
@@ -283,23 +203,16 @@ export async function listConnectorSources(
 export async function createConnectorSource(
   organizationId: string,
   payload: ConnectorSourceCreateRequest,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<ConnectorSource> {
-  validateRequestSchema(connectorSourceCreateRequestSchema, payload, {
-    url: `${baseUrl}/sources`,
-    schemaName: 'ConnectorSourceCreateRequest',
-  });
   return apiFetchJson(
-    url('/sources', organizationId),
+    withQuery(`${baseUrl}/sources`, { organizationId }),
+    { method: 'POST' },
     {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    },
-    {
-      ...context,
-      responseSchema: connectorSourceSchema,
-      schemaName: 'ConnectorSource',
+      ctx: context,
+      body: payload,
+      requestSchema: connectorSourceCreateRequestSchema,
+      schema: connectorSourceSchema,
     },
   );
 }
@@ -308,52 +221,40 @@ export async function setConnectorSourceStatus(
   organizationId: string,
   sourceId: string,
   status: 'active' | 'paused',
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<ConnectorSource> {
   return apiFetchJson(
-    url(`/sources/${segment(sourceId)}`, organizationId),
-    {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status }),
-    },
-    {
-      ...context,
-      responseSchema: connectorSourceSchema,
-      schemaName: 'ConnectorSource',
-    },
+    withQuery(`${baseUrl}/sources/${segment(sourceId)}`, { organizationId }),
+    { method: 'PATCH' },
+    { ctx: context, body: { status }, schema: connectorSourceSchema },
   );
 }
 
 export async function syncConnectorSource(
   organizationId: string,
   sourceId: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<ConnectorSource> {
   return apiFetchJson(
-    url(`/sources/${segment(sourceId)}/sync`, organizationId),
+    withQuery(`${baseUrl}/sources/${segment(sourceId)}/sync`, {
+      organizationId,
+    }),
     { method: 'POST' },
-    {
-      ...context,
-      responseSchema: connectorSourceSchema,
-      schemaName: 'ConnectorSource',
-    },
+    { ctx: context, schema: connectorSourceSchema },
   );
 }
 
 export async function regrantConnectorSource(
   organizationId: string,
   sourceId: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<ConnectorSource> {
   return apiFetchJson(
-    url(`/sources/${segment(sourceId)}/regrant`, organizationId),
+    withQuery(`${baseUrl}/sources/${segment(sourceId)}/regrant`, {
+      organizationId,
+    }),
     { method: 'POST' },
-    {
-      ...context,
-      responseSchema: connectorSourceSchema,
-      schemaName: 'ConnectorSource',
-    },
+    { ctx: context, schema: connectorSourceSchema },
   );
 }
 
@@ -361,18 +262,15 @@ export async function archiveConnectorSource(
   organizationId: string,
   sourceId: string,
   deleteDocuments: boolean,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<number> {
   const response = await apiFetchJson<{ deleted_documents: number }>(
-    url(`/sources/${segment(sourceId)}`, organizationId, {
+    withQuery(`${baseUrl}/sources/${segment(sourceId)}`, {
+      organizationId,
       deleteDocuments: String(deleteDocuments),
     }),
     { method: 'DELETE' },
-    {
-      ...context,
-      responseSchema: connectorArchiveResponseSchema,
-      schemaName: 'ConnectorArchiveResponse',
-    },
+    { ctx: context, schema: connectorArchiveResponseSchema },
   );
   return response.deleted_documents;
 }
@@ -380,16 +278,14 @@ export async function archiveConnectorSource(
 export async function listConnectorSyncRuns(
   organizationId: string,
   sourceId: string,
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<ConnectorSyncRun[]> {
   const response = await apiFetchJson<{ data: ConnectorSyncRun[] }>(
-    url(`/sources/${segment(sourceId)}/runs`, organizationId),
+    withQuery(`${baseUrl}/sources/${segment(sourceId)}/runs`, {
+      organizationId,
+    }),
     { method: 'GET' },
-    {
-      ...context,
-      responseSchema: connectorSyncRunListSchema,
-      schemaName: 'ConnectorSyncRunList',
-    },
+    { ctx: context, schema: connectorSyncRunListSchema },
   );
   return response.data;
 }
@@ -398,18 +294,15 @@ export async function listConnectorSourceItems(
   organizationId: string,
   sourceId: string,
   statuses: ConnectorSourceItemStatus[] = ['failed'],
-  context?: RequestContext,
+  context?: ApiContext,
 ): Promise<ConnectorSourceItem[]> {
   const response = await apiFetchJson<{ data: ConnectorSourceItem[] }>(
-    url(`/sources/${segment(sourceId)}/items`, organizationId, {
+    withQuery(`${baseUrl}/sources/${segment(sourceId)}/items`, {
+      organizationId,
       status: statuses,
     }),
     { method: 'GET' },
-    {
-      ...context,
-      responseSchema: connectorSourceItemListSchema,
-      schemaName: 'ConnectorSourceItemList',
-    },
+    { ctx: context, schema: connectorSourceItemListSchema },
   );
   return response.data;
 }

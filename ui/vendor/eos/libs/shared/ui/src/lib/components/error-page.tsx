@@ -12,86 +12,22 @@ export function ErrorPage({
   homeLabel,
 }: ErrorPageProps) {
   return (
-    <main className="flex-1 flex flex-col">
-      <style>{`
-        body {
-          color: #000;
-          background: #fff;
-          margin: 0;
-        }
-
-        .next-error-h1 {
-          border-right: 1px solid rgba(0, 0, 0, 0.3);
-        }
-
-        @media (prefers-color-scheme: dark) {
-          body {
-            color: #fff;
-            background: #000;
-          }
-
-          .next-error-h1 {
-            border-right: 1px solid rgba(255, 255, 255, 0.3);
-          }
-        }
-      `}</style>
-      <div
-        style={{
-          fontFamily:
-            'system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji"',
-          height: '100vh',
-          textAlign: 'center',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <div>
-          <div>
-            <h1
-              className="next-error-h1"
-              style={{
-                display: 'inline-block',
-                margin: '0 20px 0 0',
-                padding: '0 23px 0 0',
-                fontSize: 24,
-                fontWeight: 500,
-                verticalAlign: 'top',
-                lineHeight: '49px',
-              }}
-            >
-              {status}
-            </h1>
-            <div style={{ display: 'inline-block' }}>
-              <h2
-                style={{
-                  fontSize: 14,
-                  fontWeight: 400,
-                  lineHeight: '49px',
-                  margin: 0,
-                }}
-              >
-                {message}
-              </h2>
-            </div>
-          </div>
-          {homeHref && homeLabel ? (
-            <a
-              href={homeHref}
-              style={{
-                color: 'inherit',
-                display: 'inline-block',
-                fontSize: 14,
-                marginTop: 20,
-                textDecoration: 'underline',
-                textUnderlineOffset: 4,
-              }}
-            >
-              {homeLabel}
-            </a>
-          ) : null}
+    <main className="flex min-h-screen flex-1 flex-col items-center justify-center bg-background px-4 text-center text-foreground">
+      <div>
+        <div className="flex items-center justify-center">
+          <h1 className="mr-5 border-r border-border pr-6 text-2xl font-medium leading-[49px]">
+            {status}
+          </h1>
+          <h2 className="m-0 text-sm font-normal leading-[49px]">{message}</h2>
         </div>
+        {homeHref && homeLabel ? (
+          <a
+            href={homeHref}
+            className="mt-5 inline-block text-sm text-foreground underline underline-offset-4"
+          >
+            {homeLabel}
+          </a>
+        ) : null}
       </div>
     </main>
   );

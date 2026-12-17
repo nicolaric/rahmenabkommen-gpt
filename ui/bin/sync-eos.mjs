@@ -2,7 +2,7 @@
 /**
  * Copies the yeos (project-eos) UI libraries this app uses into vendor/eos.
  *
- * Starting from every `@eos/...` import in app/, it follows imports through
+ * Starting from every `@yeos/...` import in app/, it follows imports through
  * project-eos and copies exactly the files that are reached, keeping their
  * libs/... layout so the @eos path aliases and the relative @source globs in
  * the shared Tailwind stylesheet keep working. Rerun after updating
@@ -81,7 +81,7 @@ function appFiles(dir) {
 const queue = [];
 for (const file of appFiles(path.join(uiDir, 'app'))) {
   for (const specifier of importsOf(file)) {
-    if (!specifier.startsWith('@eos/')) continue;
+    if (!specifier.startsWith('@yeos/')) continue;
     const resolved = resolveAlias(specifier);
     if (!resolved) throw new Error(`Cannot resolve ${specifier} in ${file}`);
     queue.push(resolved);
@@ -97,7 +97,7 @@ while (queue.length > 0) {
   if (!/\.(tsx?|jsx?)$/.test(file)) continue;
 
   for (const specifier of importsOf(file)) {
-    if (specifier.startsWith('.') || specifier.startsWith('@eos/')) {
+    if (specifier.startsWith('.') || specifier.startsWith('@yeos/')) {
       const resolved = specifier.startsWith('.')
         ? findFile(path.resolve(path.dirname(file), specifier))
         : resolveAlias(specifier);
